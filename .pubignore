@@ -1,0 +1,23 @@
+# Build artifacts
+build/
+android/.cxx/
+.emscripten-cache/
+example/build/
+example/.dart_tool/
+
+# Reference materials (not needed by users)
+reference/
+
+# Development tools
+tool/
+
+# IDE and editor files
+.idea/
+.claude/
+*.iml
+
+# Flutter metadata
+.metadata
+
+# Documentation images (served from GitHub repo URL)
+doc/

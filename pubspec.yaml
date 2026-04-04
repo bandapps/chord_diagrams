@@ -1,0 +1,60 @@
+name: chord_diagrams
+description: Fast guitar and ukulele chord diagrams from simple chord labels.
+version: 0.7.0
+homepage: https://github.com/bandapps/chord_diagrams
+repository: https://github.com/bandapps/chord_diagrams
+issue_tracker: https://github.com/bandapps/chord_diagrams/issues
+topics:
+  - guitar
+  - chords
+  - ukulele
+  - music
+  - diagram
+
+screenshots:
+  - description: 'Guitar — G chord, 4 voicings'
+    path: doc/images/g_guitar_0.png
+  - description: 'Ukulele — G chord, 4 voicings'
+    path: doc/images/g_ukulele_0.png
+
+environment:
+  sdk: ^3.0.0
+  flutter: '>=3.10.0'
+
+dependencies:
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  wasm_ffi: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/chord_diagrams.js
+    - assets/chord_diagrams.wasm
+    - assets/fonts/NotoSans-OFL.txt
+  fonts:
+    - family: ChordDiagramsNotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Variable.ttf
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true
+      ios:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true
+      macos:
+        ffiPlugin: true
+      web:
+        pluginClass: ChordDiagramsWeb
+        fileName: chord_diagrams_web.dart
+      windows:
+        ffiPlugin: true
