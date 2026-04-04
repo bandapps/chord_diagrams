@@ -19,5 +19,5 @@ tool/
 # Flutter metadata
 .metadata
 
-# Documentation images (served from GitHub repo URL)
-doc/
+# Documentation SVGs (PNGs needed for pub.dev screenshots)
+doc/**/*.svg
