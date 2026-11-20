@@ -41,6 +41,7 @@ class _DemoHomeState extends State<DemoHome> {
   int _position = 0;
   bool _showAllPositions = false;
   bool _showAllChords = false;
+  bool _horizontal = false;
 
   late final List<String> _notes = ChordDiagrams.getNotes();
 
@@ -73,6 +74,16 @@ class _DemoHomeState extends State<DemoHome> {
       _suffix = suffix;
       if (_position >= _positionCount) _position = 0;
     });
+  }
+
+  Widget _diagram(String chord, {int position = 0, double? width}) {
+    return ChordDiagram(
+      chord: chord,
+      position: position,
+      instrument: _instrument,
+      width: width,
+      horizontal: _horizontal,
+    );
   }
 
   Widget _buildChip({
@@ -201,6 +212,11 @@ class _DemoHomeState extends State<DemoHome> {
                     _showAllPositions = false;
                   }),
                 ),
+                _buildChip(
+                  label: 'Horizontal',
+                  selected: _horizontal,
+                  onPressed: () => setState(() => _horizontal = !_horizontal),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -215,11 +231,7 @@ class _DemoHomeState extends State<DemoHome> {
                   ),
                   itemCount: _positionCount,
                   itemBuilder: (context, index) {
-                    return ChordDiagram(
-                      chord: _chord,
-                      position: index,
-                      instrument: _instrument,
-                    );
+                    return _diagram(_chord, position: index);
                   },
                 ),
               )
@@ -235,10 +247,7 @@ class _DemoHomeState extends State<DemoHome> {
                   itemCount: suffixes.length,
                   itemBuilder: (context, index) {
                     final s = suffixes[index];
-                    return ChordDiagram(
-                      chord: '$_note$s',
-                      instrument: _instrument,
-                    );
+                    return _diagram('$_note$s');
                   },
                 ),
               )
@@ -246,7 +255,8 @@ class _DemoHomeState extends State<DemoHome> {
               SelectableText(
                 'ChordDiagram(chord: "$_chord", '
                 'instrument: Instrument.${_instrument.name}, '
-                'position: $_position)',
+                'position: $_position'
+                '${_horizontal ? ', horizontal: true' : ''})',
                 style: const TextStyle(
                   fontFamily: 'Menlo',
                   fontSize: 13,
@@ -256,12 +266,7 @@ class _DemoHomeState extends State<DemoHome> {
               const SizedBox(height: 16),
               Expanded(
                 child: Center(
-                  child: ChordDiagram(
-                    chord: _chord,
-                    position: _position,
-                    instrument: _instrument,
-                    width: 300,
-                  ),
+                  child: _diagram(_chord, position: _position, width: 300),
                 ),
               ),
             ],

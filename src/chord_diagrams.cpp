@@ -613,6 +613,189 @@ static std::string render_svg(
   return out;
 }
 
+// --- SVG rendering (horizontal) ---
+//
+// Separate renderer for the horizontal layout so the vertical output above
+// stays untouched. Frets run left to right (nut on the left), strings run
+// top to bottom with the first string (guitar high E, ukulele A) on top,
+// as in tablature.
+// Geometry is the vertical layout rotated: vertical (x, y) maps to
+// horizontal (y, neck_width - x). Text is not rotated, only repositioned.
+
+static std::string render_svg_horizontal(
+    const std::string& label,
+    const Voicing& voicing,
+    Instrument instrument) {
+  const int strings = voicing.string_count;
+  const int frets_on_chord = 4;
+  const int base_fret = std::max(1, voicing.base_fret);
+  const std::string title = display_title(label);
+  const double neck_width = (strings - 1) * 10.0;  // string span (y axis)
+  const double neck_length = frets_on_chord * 12.0;  // fret span (x axis)
+  const char** tuning = tuning_for(instrument);
+
+  // Same fret table as the vertical layout, now along the x axis.
+  static const std::array<double, 6> positions_fret = {-4, 6.5, 18, 30, 42, 54};
+
+  // y of string index i (index 0 = guitar low E / ukulele G, at the bottom).
+  auto string_y = [&](int string_index) {
+    return neck_width - string_index * 10.0;
+  };
+
+  const auto& s = g_render_settings;
+  // Left margin holds the open/muted markers (around x=-4) and, unless
+  // hidden, the tuning labels right-aligned at x=-10.5.
+  const int neck_x = s.hide_tuning ? 8 : 18;
+  // Top margin holds the title; dots and capo caps reach 4 above string 0.
+  const int neck_y = s.hide_title ? 6 : 16;
+  const double svg_w = neck_x + neck_length + 4;
+  // Bottom margin holds dots/capo caps (4) and the fret label below.
+  const double svg_h = neck_y + neck_width + 10;
+
+  std::string out;
+  out.reserve(4096 + kFontStyleBlock.size());
+  svg_appendf(out,
+      "<svg width=\"100%%\" xmlns=\"http://www.w3.org/2000/svg\" "
+      "preserveAspectRatio=\"xMinYMin meet\" viewBox=\"0 0 %.0f %.0f\">",
+      svg_w, svg_h);
+  out += kFontStyleBlock;
+  svg_appendf(out,
+      "<rect x=\"0\" y=\"0\" width=\"%.0f\" height=\"%.0f\" fill=\"%s\"/>",
+      svg_w, svg_h, s.background_color.c_str());
+
+  if (!s.hide_title) {
+    svg_appendf(out,
+        "<text x=\"%.1f\" y=\"8\" text-anchor=\"middle\" fill=\"%s\" "
+        "font-family=\"ChordFont, Verdana, sans-serif\" font-size=\"5.5\">%s</text>",
+        neck_x + neck_length / 2.0, s.title_color.c_str(), title.c_str());
+  }
+
+  svg_appendf(out, "<g transform=\"translate(%d, %d)\">", neck_x, neck_y);
+
+  // Neck grid: fret lines are vertical, strings are horizontal.
+  std::string neck_path;
+  for (int pos = 0; pos <= frets_on_chord; ++pos) {
+    svg_appendf(neck_path, "M %d 0 V %.0f ", 12 * pos, neck_width);
+  }
+  for (int pos = 0; pos < strings; ++pos) {
+    svg_appendf(neck_path, "M 0 %d H %.0f ", pos * 10, neck_length);
+  }
+  svg_appendf(out,
+      "<path stroke=\"%s\" stroke-width=\"0.25\" stroke-linecap=\"square\" "
+      "stroke-linejoin=\"square\" d=\"%s\"/>",
+      s.grid_color.c_str(), neck_path.c_str());
+
+  // Nut or fret label (below the first fret column).
+  if (base_fret == 1) {
+    svg_appendf(out,
+        "<path stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" "
+        "stroke-linejoin=\"round\" d=\"M 0 0 V %.0f\"/>",
+        s.grid_color.c_str(), neck_width);
+  } else {
+    svg_appendf(out,
+        "<text font-size=\"3.5\" fill=\"%s\" font-family=\"ChordFont, Verdana, sans-serif\" "
+        "text-anchor=\"middle\" x=\"6\" y=\"%.1f\">%dfr</text>",
+        s.fret_number_color.c_str(), neck_width + 8.5, base_fret);
+  }
+
+  // Tuning labels (left of the open/muted markers).
+  if (!s.hide_tuning) {
+    for (int i = 0; i < strings; ++i) {
+      svg_appendf(out,
+          "<text font-size=\"4.2\" fill=\"%s\" font-family=\"ChordFont, Verdana, sans-serif\" "
+          "text-anchor=\"end\" x=\"-10.5\" y=\"%.1f\">%s</text>",
+          s.tuning_color.c_str(), string_y(i) + 1.5, tuning[i]);
+    }
+  }
+
+  // Barres
+  for (size_t barre_index = 0; barre_index < voicing.barres.size(); ++barre_index) {
+    const auto& barre = voicing.barres[barre_index];
+    const int rel_barre = render_fret_index(voicing, barre.fret);
+    const double barre_x =
+        rel_barre == 1 ? 2.35 : rel_barre == 2 ? 13.9 : rel_barre == 3 ? 26.0 : 38.0;
+
+    if (barre_index == 0 && voicing.capo) {
+      svg_appendf(out,
+          "<g><g transform=\"translate(%.1f, 0)\">"
+          "<path d=\"M 0 0 m -4 0 a 4 4 0 1 1 8 0\" fill=\"%s\" "
+          "fill-opacity=\"0.2\"/></g>"
+          "<rect fill=\"%s\" x=\"%.2f\" y=\"0\" width=\"8.25\" "
+          "fill-opacity=\"0.2\" height=\"%.0f\"/>"
+          "<g transform=\"translate(%.1f, %.0f)\">"
+          "<path d=\"M 0 0 m -4 0 a 4 4 0 1 1 8 0\" fill=\"%s\" "
+          "fill-opacity=\"0.2\" transform=\"rotate(180)\"/></g></g>",
+          positions_fret[rel_barre], s.dot_color.c_str(),
+          s.dot_color.c_str(), barre_x, neck_width,
+          positions_fret[rel_barre], neck_width, s.dot_color.c_str());
+    }
+
+    const int string1 = barre.from_string;
+    const int string2 = barre.to_string;
+    for (int i = string1; i <= string2; ++i) {
+      if (voicing.frets[i] != barre.fret) continue;
+      svg_appendf(out,
+          "<circle stroke-width=\"0.25\" stroke=\"%s\" fill=\"%s\" "
+          "cx=\"%.1f\" cy=\"%.1f\" r=\"4\"/>",
+          s.dot_stroke_color.c_str(), s.dot_color.c_str(),
+          positions_fret[rel_barre], string_y(i));
+    }
+
+    if (string1 >= 0 && string2 >= string1) {
+      svg_appendf(out,
+          "<rect fill=\"%s\" x=\"%.2f\" y=\"%.1f\" width=\"8.25\" height=\"%.1f\"/>",
+          s.dot_color.c_str(), barre_x, string_y(string2),
+          (string2 - string1) * 10.0);
+      const int finger = voicing.fingers[string1];
+      if (finger > 0) {
+        for (int i = string1; i <= string2; ++i) {
+          if (voicing.frets[i] != barre.fret) continue;
+          svg_appendf(out,
+              "<text font-size=\"3pt\" font-family=\"ChordFont, Verdana, sans-serif\" "
+              "text-anchor=\"middle\" fill=\"%s\" x=\"%.1f\" y=\"%.1f\">%d</text>",
+              s.finger_text_color.c_str(),
+              positions_fret[rel_barre], string_y(i) + 1.5, finger);
+        }
+      }
+    }
+  }
+
+  // Individual dots
+  for (int i = 0; i < strings; ++i) {
+    const int fret = voicing.frets[i];
+    if (fret < 0) {
+      svg_appendf(out,
+          "<text font-size=\"9.8\" fill=\"%s\" font-family=\"ChordFont, Verdana, sans-serif\" "
+          "text-anchor=\"middle\" x=\"-5\" y=\"%.1f\">x</text>",
+          s.muted_color.c_str(), string_y(i) + 2.6);
+      continue;
+    }
+
+    if (is_barre_string(voicing, i)) continue;
+
+    const int rel = fret == 0 ? 0 : render_fret_index(voicing, fret);
+    svg_appendf(out,
+        "<circle stroke-width=\"0.25\" stroke=\"%s\" fill=\"%s\" "
+        "cx=\"%.1f\" cy=\"%.1f\" r=\"%d\"/>",
+        s.dot_stroke_color.c_str(),
+        fret == 0 ? "transparent" : s.dot_color.c_str(),
+        positions_fret[rel], string_y(i),
+        fret == 0 ? 2 : 4);
+
+    const int finger = voicing.fingers[i];
+    if (fret > 0 && finger > 0) {
+      svg_appendf(out,
+          "<text font-size=\"3pt\" font-family=\"ChordFont, Verdana, sans-serif\" "
+          "text-anchor=\"middle\" fill=\"%s\" x=\"%.1f\" y=\"%.1f\">%d</text>",
+          s.finger_text_color.c_str(),
+          positions_fret[rel], string_y(i) + 1.5, finger);
+    }
+  }
+
+  out += "</g></svg>";
+  return out;
+}
+
 // --- Settings ---
 
 // Settings changes clear the SVG cache so stale entries are freed immediately.
@@ -662,6 +845,35 @@ const char* chord_diagrams_get_diagram_svg_v2(
   if (cached != g_svg_cache.end()) return cached->second.c_str();
 
   auto svg = render_svg(trimmed, candidates[position], inst);
+  if (g_svg_cache.size() >= kMaxCacheSize) {
+    g_svg_cache.clear();
+  }
+  const auto inserted = g_svg_cache.emplace(cache_key, std::move(svg));
+  return inserted.first->second.c_str();
+}
+
+// --- Horizontal layout ---
+
+const char* chord_diagrams_get_diagram_horizontal_svg(
+    const char* chord_label, int32_t position, int32_t instrument) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  const Instrument inst = clamp_instrument(instrument);
+  const std::string trimmed = trim_ascii(chord_label);
+  std::string root, suffix;
+  if (position < 0 || !parse_simple_chord(trimmed, root, suffix)) return "";
+
+  const auto candidates = candidates_for_label(root, suffix, inst);
+  if (position >= static_cast<int32_t>(candidates.size())) return "";
+
+  // "h#" prefix keeps horizontal entries apart from the vertical ones,
+  // whose keys start with the instrument digit.
+  const std::string cache_key = "h#" + std::to_string(inst) + "#" + trimmed +
+                                "#" + std::to_string(position);
+
+  const auto cached = g_svg_cache.find(cache_key);
+  if (cached != g_svg_cache.end()) return cached->second.c_str();
+
+  auto svg = render_svg_horizontal(trimmed, candidates[position], inst);
   if (g_svg_cache.size() >= kMaxCacheSize) {
     g_svg_cache.clear();
   }

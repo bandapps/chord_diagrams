@@ -6,6 +6,7 @@
 /// await ChordDiagrams.ensureInitialized();
 /// final guitarSvg = ChordDiagrams.guitar('G');
 /// final ukuleleSvg = ChordDiagrams.ukulele('C');
+/// final horizontalSvg = ChordDiagrams.guitar('G', horizontal: true);
 /// ```
 library;
 

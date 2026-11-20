@@ -3,8 +3,11 @@
 Generates chord catalog .inc files from chords-db JSON files.
 
 Usage:
-    python3 tool/generate_catalog.py reference/chords-db/lib/guitar.json guitar
+    python3 tool/generate_catalog.py src/chords_db_guitar.json guitar
     python3 tool/generate_catalog.py reference/chords-db/lib/ukulele.json ukulele
+
+The guitar catalog uses the curated src/chords_db_guitar.json (529 entries),
+not the raw chords-db guitar.json (828 entries).
 
 The JSON file is the output of the chords-db project. Each chord has a key,
 suffix, and an array of positions with frets (int array), fingers (int array),
@@ -24,12 +27,20 @@ def fret_to_char(f: int) -> str:
     return str(f)
 
 
-def encode_position(pos: dict) -> str:
+def encode_position(label: str, pos: dict) -> str:
     frets = pos['frets']
     fingers = pos.get('fingers', [0] * len(frets))
     barres = pos.get('barres', [])
     base_fret = pos.get('baseFret', 1)
     capo = pos.get('capo', False)
+
+    # The renderer draws the capo as a bar across every string. chords-db
+    # marks some voicings with capo although a string is played open; that
+    # bar would tell the player to fret the open string, so drop the flag.
+    if capo and 0 in frets:
+        print(f'warning: {label} {frets} (baseFret {base_fret}): '
+              f'capo with open string, writing capo=false', file=sys.stderr)
+        capo = False
 
     frets_str = ''.join(fret_to_char(f) for f in frets)
     fingers_str = ''.join(str(f) for f in fingers)
@@ -87,7 +98,7 @@ def main():
 
     for label in sorted(all_chords.keys()):
         positions = all_chords[label]
-        pos_strs = [encode_position(p) for p in positions]
+        pos_strs = [encode_position(label, p) for p in positions]
         line = f'        {{"{label}", {{{", ".join(pos_strs)}}}}},'
         lines.append(line)
 

@@ -39,6 +39,23 @@ void main() {
     });
   });
 
+  // Without these guards, empty or negative input would reach the FFI lookup
+  // and throw a StateError (or call native code) instead of returning ''.
+  group('horizontal: true input validation', () {
+    test('empty chord returns empty', () {
+      expect(ChordDiagrams.guitar('', horizontal: true), isEmpty);
+      expect(ChordDiagrams.guitar('   ', horizontal: true), isEmpty);
+      expect(ChordDiagrams.ukulele('', horizontal: true), isEmpty);
+    });
+
+    test('negative position returns empty', () {
+      expect(ChordDiagrams.guitar('G', position: -1, horizontal: true),
+          isEmpty);
+      expect(ChordDiagrams.ukulele('C', position: -1, horizontal: true),
+          isEmpty);
+    });
+  });
+
   group('getPositionCount() input validation', () {
     test('empty chord returns 0', () {
       expect(ChordDiagrams.getPositionCount(''), 0);

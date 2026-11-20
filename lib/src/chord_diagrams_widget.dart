@@ -10,6 +10,7 @@ import 'instrument.dart';
 /// ```dart
 /// ChordDiagram(chord: 'G', width: 300)
 /// ChordDiagram(chord: 'C', width: 200, instrument: Instrument.ukulele)
+/// ChordDiagram(chord: 'G', width: 300, horizontal: true)
 /// ```
 class ChordDiagram extends StatelessWidget {
   const ChordDiagram({
@@ -19,6 +20,7 @@ class ChordDiagram extends StatelessWidget {
     this.instrument = Instrument.guitar,
     this.width,
     this.height,
+    this.horizontal = false,
   });
 
   /// The chord label (e.g. `'G'`, `'Am7'`, `'F#m'`).
@@ -36,15 +38,28 @@ class ChordDiagram extends StatelessWidget {
   /// Rendered height in logical pixels. Width is derived from the aspect ratio.
   final double? height;
 
+  /// Draws the neck sideways: frets run left to right with the nut on the
+  /// left, and the first string (guitar high E, ukulele A) is on top, as in
+  /// tablature. Defaults to `false` (vertical).
+  final bool horizontal;
+
   @override
   Widget build(BuildContext context) {
     final String svg;
     try {
       switch (instrument) {
         case Instrument.guitar:
-          svg = ChordDiagrams.guitar(chord, position: position);
+          svg = ChordDiagrams.guitar(
+            chord,
+            position: position,
+            horizontal: horizontal,
+          );
         case Instrument.ukulele:
-          svg = ChordDiagrams.ukulele(chord, position: position);
+          svg = ChordDiagrams.ukulele(
+            chord,
+            position: position,
+            horizontal: horizontal,
+          );
       }
     } on StateError {
       assert(() {
@@ -59,7 +74,9 @@ class ChordDiagram extends StatelessWidget {
       return const SizedBox.shrink();
     }
     if (svg.isEmpty) return const SizedBox.shrink();
-    final cacheKey =
+    // "h:" prefix keeps horizontal painters apart from the vertical ones
+    // cached under the same chord and position.
+    final cacheKey = '${horizontal ? 'h:' : ''}'
         '${instrument.index}:${chord.trim()}:$position:${ChordDiagramsSettings.generation}';
     final painter = ChordSvgPainterCache.get(svg, cacheKey: cacheKey);
     final ar = painter.aspectRatio;

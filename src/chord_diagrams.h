@@ -45,6 +45,13 @@ CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_suffixes_v2(
     const char* note,
     int32_t instrument);
 
+// Horizontal layout: frets left to right, first string (guitar high E,
+// ukulele A) on top, as in tablature.
+CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_diagram_horizontal_svg(
+    const char* chord_label,
+    int32_t position,
+    int32_t instrument);
+
 // Settings (shared across instruments).
 CHORD_DIAGRAMS_EXPORT void chord_diagrams_settings_reset(void);
 

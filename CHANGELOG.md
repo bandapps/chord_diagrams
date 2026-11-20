@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Added: horizontal layout via `horizontal: true` on `ChordDiagram`,
+  `ChordDiagrams.guitar()` and `ChordDiagrams.ukulele()`. Frets run left to
+  right, the first string is on top as in tablature, and all text stays
+  upright. Vertical and horizontal diagrams can be mixed on the same screen;
+  the vertical output is unchanged.
+- Fixed: 20 guitar voicings drew a capo bar across a string that is played
+  open (e.g. `Dmaj7` x-x-0-2-2-2, `Em` at fret 2). These now show a regular
+  barre instead.
+
 ## 0.7.0
 
 - Guitar support: 529 chord entries with finger numbers, barré, and multiple voicings per chord.

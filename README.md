@@ -10,6 +10,7 @@ no external dependencies needed.
 - 1000+ chord entries: 529 guitar and 547 ukulele, each with multiple voicings.
 - Fast native C++ core for chord parsing, voicing selection, and SVG generation.
 - Ready-to-use `ChordDiagram` widget with built-in SVG renderer.
+- Vertical and horizontal layouts, usable side by side.
 - Query available notes and suffixes for chord pickers.
 - All platforms: Android, iOS, macOS, Windows, Linux, and Web.
 
@@ -39,7 +40,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  chord_diagrams: ^0.7.0
+  chord_diagrams: ^0.8.0
 ```
 
 Then install dependencies:
@@ -82,6 +83,23 @@ Future<void> main() async {
   ));
 }
 ```
+
+## Horizontal Layout
+
+Pass `horizontal: true` to draw the neck sideways: frets run left to right
+with the nut on the left, and the first string (guitar high E, ukulele A) is
+on top, as in tablature. Chord name, finger numbers and tuning labels stay
+upright.
+
+```dart
+ChordDiagram(chord: 'G', width: 300, horizontal: true)
+
+ChordDiagrams.guitar('G', position: 1, horizontal: true); // raw SVG
+ChordDiagrams.ukulele('C', horizontal: true);
+```
+
+Vertical and horizontal diagrams can be used on the same screen. Styling
+settings apply to both layouts.
 
 ## Build A Chord Picker
 

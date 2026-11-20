@@ -9,6 +9,8 @@ const _fontAsset = 'packages/chord_diagrams/assets/fonts/NotoSans-Variable.ttf';
 
 typedef _NativeGetDiagramSvgV2C = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
 typedef _NativeGetDiagramSvgV2Dart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
+typedef _NativeGetDiagramHorizontalSvgC = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
+typedef _NativeGetDiagramHorizontalSvgDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
 typedef _NativeGetPositionCountV2C = Int32 Function(Pointer<Utf8>, Int32);
 typedef _NativeGetPositionCountV2Dart = int Function(Pointer<Utf8>, int);
 typedef _NativeGetNotesV2C = Pointer<Utf8> Function(Int32);
@@ -26,6 +28,7 @@ class ChordDiagrams {
   static DynamicLibrary? _library;
   static _NativeGetDiagramSvgV2Dart? _nativeGetDiagramSvgV2;
   static _NativeGetPositionCountV2Dart? _nativeGetPositionCountV2;
+  static _NativeGetDiagramHorizontalSvgDart? _nativeGetDiagramHorizontalSvg;
   static _NativeGetNotesV2Dart? _nativeGetNotesV2;
   static _NativeGetSuffixesV2Dart? _nativeGetSuffixesV2;
 
@@ -59,21 +62,43 @@ class ChordDiagrams {
 
   /// Returns a guitar chord diagram SVG, or `''` if unsupported.
   ///
+  /// With [horizontal] set to `true`, frets run left to right with the nut
+  /// on the left and the high E string on top, as in tablature.
+  ///
   /// ```dart
   /// ChordDiagrams.guitar('G');
   /// ChordDiagrams.guitar('Am', position: 1);
+  /// ChordDiagrams.guitar('Am', position: 1, horizontal: true);
   /// ```
-  static String guitar(String chord, {int position = 0}) {
+  static String guitar(
+    String chord, {
+    int position = 0,
+    bool horizontal = false,
+  }) {
+    if (horizontal) {
+      return _getHorizontalSvg(chord, position, Instrument.guitar);
+    }
     return _getSvg(chord, position, Instrument.guitar);
   }
 
   /// Returns a ukulele chord diagram SVG, or `''` if unsupported.
   ///
+  /// With [horizontal] set to `true`, frets run left to right with the nut
+  /// on the left and the A string on top, as in tablature.
+  ///
   /// ```dart
   /// ChordDiagrams.ukulele('C');
   /// ChordDiagrams.ukulele('Am', position: 1);
+  /// ChordDiagrams.ukulele('Am', position: 1, horizontal: true);
   /// ```
-  static String ukulele(String chord, {int position = 0}) {
+  static String ukulele(
+    String chord, {
+    int position = 0,
+    bool horizontal = false,
+  }) {
+    if (horizontal) {
+      return _getHorizontalSvg(chord, position, Instrument.ukulele);
+    }
     return _getSvg(chord, position, Instrument.ukulele);
   }
 
@@ -84,6 +109,33 @@ class ChordDiagrams {
     final chordPointer = trimmed.toNativeUtf8();
     try {
       final result = _getDiagramSvgV2()(chordPointer, position, instrument.index);
+      if (result == nullptr) return '';
+      return result.toDartString();
+    } finally {
+      malloc.free(chordPointer);
+    }
+  }
+
+  // Separate native entry point, so the vertical path above is unchanged.
+  static String _getHorizontalSvg(
+    String chord,
+    int position,
+    Instrument instrument,
+  ) {
+    final trimmed = chord.trim();
+    if (trimmed.isEmpty || position < 0) return '';
+
+    final chordPointer = trimmed.toNativeUtf8();
+    try {
+      final result = (_nativeGetDiagramHorizontalSvg ??= nativeLibrary
+          .lookupFunction<
+            _NativeGetDiagramHorizontalSvgC,
+            _NativeGetDiagramHorizontalSvgDart
+          >('chord_diagrams_get_diagram_horizontal_svg'))(
+        chordPointer,
+        position,
+        instrument.index,
+      );
       if (result == nullptr) return '';
       return result.toDartString();
     } finally {
