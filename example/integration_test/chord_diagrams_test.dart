@@ -1,4 +1,12 @@
+// ignore_for_file: invalid_use_of_internal_member
+
+import 'dart:typed_data';
+
+import 'package:audioplayers/audioplayers.dart' show PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
+// ignore: implementation_imports
+import 'package:chord_diagrams/src/chord_audio_player.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -547,6 +555,335 @@ void main() {
         }
       }
       expect(checked, greaterThan(4000));
+    });
+  });
+
+  // Without this, diagrams rendered before reset() would keep their old colors
+  // and hidden titles from the native cache.
+  group('settings reset', () {
+    testWidgets('applies to diagrams that were already rendered', (tester) async {
+      final vertical = ChordDiagrams.guitar('G');
+      final horizontal = ChordDiagrams.guitar('G', horizontal: true);
+
+      ChordDiagramsSettings.setDotColor('#FF0000');
+      ChordDiagramsSettings.setHideTitle(true);
+      expect(ChordDiagrams.guitar('G'), contains('#FF0000'));
+      expect(ChordDiagrams.guitar('G', horizontal: true), contains('#FF0000'));
+
+      ChordDiagramsSettings.reset();
+      expect(ChordDiagrams.guitar('G'), vertical);
+      expect(ChordDiagrams.guitar('G', horizontal: true), horizontal);
+    });
+  });
+
+  group('audio', () {
+    // Without this, a wrong open-string pitch or fret offset would play a
+    // different chord than the one drawn.
+    testWidgets('notes match the fretted strings', (tester) async {
+      expect(ChordDiagrams.getMidiNotes('E'), [40, 47, 52, 56, 59, 64]);
+      expect(ChordDiagrams.getMidiNotes('G'), [43, 47, 50, 55, 59, 67]);
+      // Ukulele 0003: the G string is tuned above the C string.
+      expect(
+        ChordDiagrams.getMidiNotes('C', instrument: Instrument.ukulele),
+        [67, 60, 64, 72],
+      );
+      // Ukulele 1343 at base fret 5 covers the fret offset: 5, 7, 8, 7.
+      expect(
+        ChordDiagrams.getMidiNotes(
+          'C',
+          position: 3,
+          instrument: Instrument.ukulele,
+        ),
+        [72, 67, 72, 76],
+      );
+    });
+
+    // Without this, a muted string would sound as an open string.
+    testWidgets('muted strings are silent', (tester) async {
+      expect(ChordDiagrams.getMidiNotes('Am'), [45, 52, 57, 60, 64]);
+    });
+
+    // Without this, a wrong header or an empty buffer (e.g. a stale WASM heap
+    // view) would make players reject the file or play silence.
+    testWidgets('audio is a complete WAV with sound in it', (tester) async {
+      for (final instrument in Instrument.values) {
+        final wav = ChordDiagrams.getAudio('C', instrument: instrument);
+        final data = ByteData.sublistView(wav);
+        expect(String.fromCharCodes(wav, 0, 4), 'RIFF');
+        expect(data.getUint32(4, Endian.little), wav.length - 8);
+        expect(String.fromCharCodes(wav, 8, 16), 'WAVEfmt ');
+        expect(data.getUint32(24, Endian.little), 44100);
+        expect(data.getUint32(40, Endian.little), wav.length - 44);
+        var peak = 0;
+        for (var i = 44; i < wav.length; i += 2) {
+          final value = data.getInt16(i, Endian.little).abs();
+          if (value > peak) peak = value;
+        }
+        expect(peak, closeTo(0.89 * 32767, 2));
+      }
+      expect(ChordDiagrams.getAudio('Xyz'), isEmpty);
+      expect(ChordDiagrams.getAudio('E', position: 99), isEmpty);
+    });
+
+    Finder button(String label) => find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == label,
+        );
+
+    Widget diagram(String chord, {bool horizontal = false}) => ChordDiagram(
+          key: ValueKey(horizontal),
+          chord: chord,
+          width: 200,
+          horizontal: horizontal,
+          showPlayButton: true,
+        );
+
+    // Pumps until [condition] holds; the expectation after it reports failure.
+    // Pumps once up front, so a tap is on screen before the first check.
+    Future<void> pumpUntil(WidgetTester tester, bool Function() condition) async {
+      await tester.pump();
+      for (var i = 0; i < 400 && !condition(); i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    bool isPlaying() => ChordAudioPlayer.player.state == PlayerState.playing;
+
+    // Strings with a highlight drawn on top, per diagram.
+    int highlights(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .where((w) => w.foregroundPainter != null)
+        .length;
+
+    // Without this, the highlight could run ahead of or behind the sound, stop
+    // on a muted string, or stay on after the last one.
+    testWidgets('highlight follows the sound string by string', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      await tester.pumpWidget(Center(child: diagram('Am')));
+
+      final strings = <int?>[];
+      final times = <int>[];
+      final clock = Stopwatch()..start();
+      void record() {
+        strings.add(ChordAudioPlayer.playback.value?.stringIndex);
+        times.add(clock.elapsedMilliseconds);
+      }
+
+      ChordAudioPlayer.playback.addListener(record);
+      await tester.tap(button('Play Am'));
+      await pumpUntil(tester, () => strings.contains(3));
+      expect(highlights(tester), 1);
+      final length = await ChordAudioPlayer.player.getDuration();
+      // Five sounding strings: 4 intervals plus 3.75 s of ringing.
+      expect(length!.inMilliseconds, closeTo(5150, 60));
+      await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
+      ChordAudioPlayer.playback.removeListener(record);
+      await tester.pump();
+
+      // Low E (0) is muted. null: before the start, after the last string and
+      // when the sound has ended.
+      expect(strings, [null, 1, 2, 3, 4, 5, null, null]);
+      for (var i = 2; i <= 6; i++) {
+        expect(times[i] - times[1], closeTo((i - 1) * 350, 150));
+      }
+      expect(highlights(tester), 0);
+      expect(button('Play Am'), findsOneWidget);
+    });
+
+    // Without this, two diagrams could be lit at once, or a chord could keep
+    // playing after its diagram was stopped, changed or removed.
+    testWidgets('only the tapped diagram plays until stopped', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      Widget both(String first) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [diagram(first), diagram('G', horizontal: true)],
+              ),
+            ),
+          );
+      await tester.pumpWidget(both('E'));
+
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(button('Stop E'), findsOneWidget);
+
+      await tester.tap(button('Play G'));
+      await pumpUntil(tester, () => isPlaying() && highlights(tester) == 1);
+      expect(button('Play E'), findsOneWidget);
+      expect(button('Stop G'), findsOneWidget);
+      expect(highlights(tester), 1);
+
+      await tester.tap(button('Stop G'));
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
+      await tester.pump();
+      expect(highlights(tester), 0);
+
+      // A different chord in the same widget.
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(isPlaying(), isTrue);
+      await tester.pumpWidget(both('D'));
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
+      expect(button('Play D'), findsOneWidget);
+      expect(highlights(tester), 0);
+
+      // Stopped right after the tap, while the audio is still loading.
+      await tester.tap(button('Play D'));
+      await tester.pump();
+      await tester.tap(button('Stop D'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(isPlaying(), isFalse);
+
+      // Removed from the screen.
+      await tester.tap(button('Play D'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(isPlaying(), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
+    });
+
+    // Without this, a layout change in the diagram renderers would leave the
+    // highlight next to the string instead of on it.
+    testWidgets('highlight sits on the string of every voicing', (tester) async {
+      final origin = RegExp(r'<g transform="translate\((\S+), (\S+)\)">');
+      final viewBox = RegExp(r'viewBox="[^"]+"');
+      final circle = RegExp(r'cx="(\S+)" cy="(\S+)" r="(\d)"');
+      void check() {
+        for (final instrument in Instrument.values) {
+          for (final horizontal in [false, true]) {
+            for (final note in ChordDiagrams.getNotes()) {
+              for (final suffix in ['', 'm', '7', 'm7b5']) {
+                final chord = '$note$suffix';
+                final count = ChordDiagrams.getPositionCount(chord,
+                    instrument: instrument);
+                for (var position = 0; position < count; position++) {
+                  final svg = instrument == Instrument.guitar
+                      ? ChordDiagrams.guitar(chord,
+                          position: position, horizontal: horizontal)
+                      : ChordDiagrams.ukulele(chord,
+                          position: position, horizontal: horizontal);
+                  final dots =
+                      circle.allMatches(svg).map((m) => m.group(0)).toSet();
+                  final strings = ChordDiagrams.getSoundingStrings(chord,
+                      position: position, instrument: instrument);
+                  final lit = <String?>{};
+                  for (final string in strings) {
+                    final overlay = ChordDiagrams.getHighlightSvg(chord,
+                        position: position,
+                        instrument: instrument,
+                        horizontal: horizontal,
+                        stringIndex: string);
+                    expect(viewBox.stringMatch(overlay),
+                        viewBox.stringMatch(svg));
+                    expect(origin.stringMatch(overlay),
+                        origin.stringMatch(svg));
+                    lit.add(circle.stringMatch(overlay));
+                  }
+                  expect(lit, dots, reason: '$instrument $chord $position');
+                }
+              }
+            }
+          }
+        }
+      }
+
+      check();
+      ChordDiagramsSettings.setHideTitle(true);
+      ChordDiagramsSettings.setHideTuning(true);
+      check();
+      ChordDiagramsSettings.setHideTitle(false);
+      ChordDiagramsSettings.setHideTuning(false);
+    });
+
+    // Without this, the button could hide a finger dot, e.g. in horizontal
+    // diagrams without a title, where there is no free space at the top.
+    testWidgets('button never covers the diagram', (tester) async {
+      Future<ByteData> render(ChordDiagram diagram) async {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          Center(child: RepaintBoundary(key: key, child: diagram)),
+        );
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData();
+        image.dispose();
+        return bytes!;
+      }
+
+      // The first voicing with a dot on the last fret of the outer string that
+      // is closest to the button.
+      (String, int)? cornerVoicing(Instrument instrument, bool horizontal, String dot) {
+        for (final note in ChordDiagrams.getNotes()) {
+          for (final suffix in ChordDiagrams.getSuffixes(note, instrument: instrument)) {
+            final chord = '$note$suffix';
+            final count = ChordDiagrams.getPositionCount(chord, instrument: instrument);
+            for (var i = 0; i < count; i++) {
+              final svg = instrument == Instrument.guitar
+                  ? ChordDiagrams.guitar(chord, position: i, horizontal: horizontal)
+                  : ChordDiagrams.ukulele(chord, position: i, horizontal: horizontal);
+              if (svg.contains('$dot r="4"')) return (chord, i);
+            }
+          }
+        }
+        return null;
+      }
+
+      for (final hideTitle in [false, true]) {
+        ChordDiagramsSettings.setHideTitle(hideTitle);
+        for (final instrument in Instrument.values) {
+          final neck = instrument == Instrument.guitar ? '50.0' : '30.0';
+          for (final (horizontal, dot) in [
+            (false, 'cx="$neck" cy="42.0"'),
+            (true, 'cx="42.0" cy="0.0"'),
+            (true, 'cx="42.0" cy="$neck"'),
+          ]) {
+            final (chord, position) = cornerVoicing(instrument, horizontal, dot)!;
+            ChordDiagram build(bool button) => ChordDiagram(
+                  chord: chord,
+                  position: position,
+                  instrument: instrument,
+                  horizontal: horizontal,
+                  width: 300,
+                  showPlayButton: button,
+                );
+            final plain = await render(build(false));
+            final withButton = await render(build(true));
+            var drawn = 0;
+            var covered = 0;
+            for (var i = 0; i < plain.lengthInBytes; i += 4) {
+              if (plain.getUint32(i) == withButton.getUint32(i)) continue;
+              drawn++;
+              if (plain.getUint32(i) != 0xFFFFFFFF) covered++;
+            }
+            final reason = '$instrument $chord $position '
+                'horizontal: $horizontal hideTitle: $hideTitle';
+            expect(drawn, greaterThan(1000), reason: reason);
+            expect(covered, 0, reason: reason);
+          }
+        }
+      }
+      ChordDiagramsSettings.setHideTitle(false);
+    });
+
+    // Without this, the button would show up in (or resize) the diagrams of
+    // apps that never asked for it.
+    testWidgets('button is opt-in and keeps the diagram size', (tester) async {
+      await tester.pumpWidget(
+        const Center(child: ChordDiagram(chord: 'E', width: 300)),
+      );
+      final plain = tester.getSize(find.byType(ChordDiagram));
+      expect(button('Play E'), findsNothing);
+
+      await tester.pumpWidget(const Center(
+        child: ChordDiagram(chord: 'E', width: 300, showPlayButton: true),
+      ));
+      expect(button('Play E'), findsOneWidget);
+      expect(tester.getSize(find.byType(ChordDiagram)), plain);
     });
   });
 }

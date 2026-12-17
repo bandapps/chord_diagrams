@@ -52,6 +52,37 @@ CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_diagram_horizontal_svg(
     int32_t position,
     int32_t instrument);
 
+// MIDI note of every string of a voicing, separated by newlines, in string
+// order (guitar low E, ukulele G first). Muted strings are -1. "" for unknown
+// chords.
+CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_midi_notes(
+    const char* chord_label,
+    int32_t position,
+    int32_t instrument);
+
+// Renders the voicing as a 16-bit mono WAV file into `buffer`, one string
+// after another, `interval_ms` apart. Returns the size in bytes, or 0 for unknown chords. Nothing is written if
+// `buffer` is null or `capacity` is too small, so call it twice: once for the
+// size, once with a buffer.
+CHORD_DIAGRAMS_EXPORT int32_t chord_diagrams_render_wav(
+    const char* chord_label,
+    int32_t position,
+    int32_t instrument,
+    int32_t interval_ms,
+    uint8_t* buffer,
+    int32_t capacity);
+
+// SVG with only string `string_index` and its finger dot in the highlight
+// color, to be drawn on top of the matching diagram. Same order as
+// chord_diagrams_get_midi_notes(). "" for unknown chords and muted strings.
+// Valid until the next call.
+CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_highlight_svg(
+    const char* chord_label,
+    int32_t position,
+    int32_t instrument,
+    int32_t horizontal,
+    int32_t string_index);
+
 // Settings (shared across instruments).
 CHORD_DIAGRAMS_EXPORT void chord_diagrams_settings_reset(void);
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/services.dart';
 
 import 'proxy_ffi.dart';
@@ -13,6 +14,16 @@ typedef _NativeGetDiagramHorizontalSvgC = Pointer<Utf8> Function(Pointer<Utf8>, 
 typedef _NativeGetDiagramHorizontalSvgDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
 typedef _NativeGetPositionCountV2C = Int32 Function(Pointer<Utf8>, Int32);
 typedef _NativeGetPositionCountV2Dart = int Function(Pointer<Utf8>, int);
+typedef _NativeGetMidiNotesC = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
+typedef _NativeGetMidiNotesDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
+typedef _NativeRenderWavC =
+    Int32 Function(Pointer<Utf8>, Int32, Int32, Int32, Pointer<Uint8>, Int32);
+typedef _NativeRenderWavDart =
+    int Function(Pointer<Utf8>, int, int, int, Pointer<Uint8>, int);
+typedef _NativeGetHighlightSvgC =
+    Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32, Int32, Int32);
+typedef _NativeGetHighlightSvgDart =
+    Pointer<Utf8> Function(Pointer<Utf8>, int, int, int, int);
 typedef _NativeGetNotesV2C = Pointer<Utf8> Function(Int32);
 typedef _NativeGetNotesV2Dart = Pointer<Utf8> Function(int);
 typedef _NativeGetSuffixesV2C = Pointer<Utf8> Function(Pointer<Utf8>, Int32);
@@ -29,6 +40,9 @@ class ChordDiagrams {
   static _NativeGetDiagramSvgV2Dart? _nativeGetDiagramSvgV2;
   static _NativeGetPositionCountV2Dart? _nativeGetPositionCountV2;
   static _NativeGetDiagramHorizontalSvgDart? _nativeGetDiagramHorizontalSvg;
+  static _NativeGetMidiNotesDart? _nativeGetMidiNotes;
+  static _NativeRenderWavDart? _nativeRenderWav;
+  static _NativeGetHighlightSvgDart? _nativeGetHighlightSvg;
   static _NativeGetNotesV2Dart? _nativeGetNotesV2;
   static _NativeGetSuffixesV2Dart? _nativeGetSuffixesV2;
 
@@ -158,6 +172,145 @@ class ChordDiagrams {
     try {
       final count = _getPositionCountV2()(chordPointer, instrument.index);
       return count < 0 ? 0 : count;
+    } finally {
+      malloc.free(chordPointer);
+    }
+  }
+
+  /// Returns the sounding notes of a voicing as MIDI note numbers (60 is
+  /// middle C), from the first to the last string.
+  ///
+  /// Muted strings are left out. Returns an empty list for unsupported chords.
+  ///
+  /// ```dart
+  /// ChordDiagrams.getMidiNotes('E'); // [40, 47, 52, 56, 59, 64]
+  /// ```
+  static List<int> getMidiNotes(
+    String chord, {
+    int position = 0,
+    Instrument instrument = Instrument.guitar,
+  }) => _getStringNotes(
+    chord,
+    position,
+    instrument,
+  ).where((note) => note >= 0).toList();
+
+  /// Indices of the strings that are not muted, in playing order.
+  @internal
+  static List<int> getSoundingStrings(
+    String chord, {
+    required int position,
+    required Instrument instrument,
+  }) {
+    final notes = _getStringNotes(chord, position, instrument);
+    return [
+      for (var i = 0; i < notes.length; i++)
+        if (notes[i] >= 0) i,
+    ];
+  }
+
+  // One note per string, -1 for muted strings.
+  static List<int> _getStringNotes(
+    String chord,
+    int position,
+    Instrument instrument,
+  ) {
+    final trimmed = chord.trim();
+    if (trimmed.isEmpty || position < 0) return <int>[];
+
+    final chordPointer = trimmed.toNativeUtf8();
+    try {
+      final result = (_nativeGetMidiNotes ??= nativeLibrary
+          .lookupFunction<_NativeGetMidiNotesC, _NativeGetMidiNotesDart>(
+            'chord_diagrams_get_midi_notes',
+          ))(chordPointer, position, instrument.index);
+      final str = result.toDartString();
+      return str.isEmpty ? <int>[] : str.split('\n').map(int.parse).toList();
+    } finally {
+      malloc.free(chordPointer);
+    }
+  }
+
+  /// Delay between two strings in [getAudio].
+  static const stringInterval = Duration(milliseconds: 350);
+
+  /// Returns the chord as a WAV file (16-bit mono, 44.1 kHz).
+  ///
+  /// The strings are picked one after another, [stringInterval] apart, in the
+  /// order of [getMidiNotes], and ring out together.
+  ///
+  /// The sound is synthesized, no samples are bundled. Returns an empty list
+  /// for unsupported chords.
+  ///
+  /// `ChordDiagram(showPlayButton: true)` plays it for you. Use this method
+  /// to play or store the sound yourself.
+  static Uint8List getAudio(
+    String chord, {
+    int position = 0,
+    Instrument instrument = Instrument.guitar,
+  }) {
+    final trimmed = chord.trim();
+    if (trimmed.isEmpty || position < 0) return Uint8List(0);
+
+    final render = _nativeRenderWav ??= nativeLibrary
+        .lookupFunction<_NativeRenderWavC, _NativeRenderWavDart>(
+          'chord_diagrams_render_wav',
+        );
+    final chordPointer = trimmed.toNativeUtf8();
+    try {
+      final size = render(
+        chordPointer,
+        position,
+        instrument.index,
+        stringInterval.inMilliseconds,
+        nullptr.cast<Uint8>(),
+        0,
+      );
+      if (size <= 0) return Uint8List(0);
+
+      final buffer = malloc.allocate<Uint8>(size);
+      try {
+        render(
+          chordPointer,
+          position,
+          instrument.index,
+          stringInterval.inMilliseconds,
+          buffer,
+          size,
+        );
+        // Copy, because the native buffer is freed below.
+        return Uint8List.fromList(buffer.asTypedList(size));
+      } finally {
+        malloc.free(buffer);
+      }
+    } finally {
+      malloc.free(chordPointer);
+    }
+  }
+
+  /// SVG overlay that highlights one string of the matching diagram, or `''`
+  /// for muted strings.
+  @internal
+  static String getHighlightSvg(
+    String chord, {
+    required int position,
+    required Instrument instrument,
+    required bool horizontal,
+    required int stringIndex,
+  }) {
+    final chordPointer = chord.trim().toNativeUtf8();
+    try {
+      final result = (_nativeGetHighlightSvg ??= nativeLibrary
+          .lookupFunction<_NativeGetHighlightSvgC, _NativeGetHighlightSvgDart>(
+            'chord_diagrams_get_highlight_svg',
+          ))(
+        chordPointer,
+        position,
+        instrument.index,
+        horizontal ? 1 : 0,
+        stringIndex,
+      );
+      return result.toDartString();
     } finally {
       malloc.free(chordPointer);
     }

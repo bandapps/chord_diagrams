@@ -68,6 +68,17 @@ void main() {
     });
   });
 
+  // Without these guards, empty or negative input would reach the FFI lookup
+  // and throw a StateError instead of returning nothing to play.
+  group('audio input validation', () {
+    test('empty chord and negative position return nothing', () {
+      expect(ChordDiagrams.getMidiNotes(''), isEmpty);
+      expect(ChordDiagrams.getMidiNotes('E', position: -1), isEmpty);
+      expect(ChordDiagrams.getAudio('   '), isEmpty);
+      expect(ChordDiagrams.getAudio('E', position: -1), isEmpty);
+    });
+  });
+
   group('nativeLibrary access before init', () {
     test('throws StateError if not initialized', () {
       expect(

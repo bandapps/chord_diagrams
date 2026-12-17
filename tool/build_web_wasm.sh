@@ -33,7 +33,7 @@ EM_CONFIG="$EM_CONFIG_FILE" EM_CACHE="$EM_CACHE_DIR" em++ "$ROOT_DIR/src/chord_d
   -s ALLOW_MEMORY_GROWTH=1 \
   -s EXPORTED_RUNTIME_METHODS=HEAPU8 \
   -s EXPORT_NAME=ChordDiagramsModule \
-  -s EXPORTED_FUNCTIONS='["_malloc","_free","_chord_diagrams_get_diagram_svg","_chord_diagrams_get_diagram_svg_v2","_chord_diagrams_get_diagram_horizontal_svg","_chord_diagrams_get_position_count","_chord_diagrams_get_position_count_v2","_chord_diagrams_get_notes","_chord_diagrams_get_notes_v2","_chord_diagrams_get_suffixes","_chord_diagrams_get_suffixes_v2","_chord_diagrams_settings_reset","_chord_diagrams_settings_set_number","_chord_diagrams_settings_set_color"]' \
+  -s EXPORTED_FUNCTIONS='["_malloc","_free","_chord_diagrams_get_diagram_svg","_chord_diagrams_get_diagram_svg_v2","_chord_diagrams_get_diagram_horizontal_svg","_chord_diagrams_get_position_count","_chord_diagrams_get_position_count_v2","_chord_diagrams_get_notes","_chord_diagrams_get_notes_v2","_chord_diagrams_get_suffixes","_chord_diagrams_get_suffixes_v2","_chord_diagrams_get_midi_notes","_chord_diagrams_render_wav","_chord_diagrams_get_highlight_svg","_chord_diagrams_settings_reset","_chord_diagrams_settings_set_number","_chord_diagrams_settings_set_color"]' \
   -o "$OUT_DIR/chord_diagrams.js"
 
 echo "Generated:"

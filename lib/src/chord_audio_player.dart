@@ -1,0 +1,138 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+
+import 'chord_audio_source.dart';
+import 'chord_diagrams_api.dart';
+import 'instrument.dart';
+
+/// What the shared player is doing right now.
+@immutable
+class ChordPlayback {
+  const ChordPlayback(this.owner, [this.stringIndex]);
+
+  /// Identifies the diagram that started the playback.
+  final Object owner;
+
+  /// The string picked last, or `null` before the first and after the last
+  /// string had its turn.
+  final int? stringIndex;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChordPlayback &&
+      identical(other.owner, owner) &&
+      other.stringIndex == stringIndex;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(owner), stringIndex);
+}
+
+/// Plays chords for the play button of `ChordDiagram`.
+///
+/// All diagrams share one player, so starting a chord stops the previous one.
+class ChordAudioPlayer {
+  ChordAudioPlayer._();
+
+  static final _playback = ValueNotifier<ChordPlayback?>(null);
+
+  /// The current playback, or `null` when nothing plays.
+  static ValueListenable<ChordPlayback?> get playback => _playback;
+
+  static AudioPlayer? _player;
+
+  /// Incremented by every [play] and [stop], so that outdated steps of an
+  /// earlier request can tell they have been replaced.
+  static int _request = 0;
+
+  /// Commands run one at a time: starting a source while another one is still
+  /// loading would leave it open which of them ends up playing.
+  static Future<void> _queue = Future<void>.value();
+
+  /// Strings in playing order, empty until the audio has really started.
+  static List<int> _strings = const [];
+
+  /// The shared player, created on first use.
+  @visibleForTesting
+  static AudioPlayer get player => _player ??= _createPlayer();
+
+  static AudioPlayer _createPlayer() {
+    final player = AudioPlayer();
+    player.onPositionChanged.listen(_onPosition);
+    player.onPlayerComplete.listen((_) {
+      if (_strings.isEmpty) return;
+      _strings = const [];
+      _playback.value = null;
+    });
+    return player;
+  }
+
+  static void _onPosition(Duration position) {
+    final current = _playback.value;
+    if (current == null || _strings.isEmpty) return;
+    final step =
+        position.inMilliseconds ~/ ChordDiagrams.stringInterval.inMilliseconds;
+    _playback.value = ChordPlayback(
+      current.owner,
+      step < _strings.length ? _strings[step] : null,
+    );
+  }
+
+  static Future<void> play(
+    String chord, {
+    required int position,
+    required Instrument instrument,
+    required Object owner,
+  }) {
+    final request = ++_request;
+    _strings = const [];
+    _playback.value = ChordPlayback(owner);
+
+    return _enqueue(() async {
+      if (request != _request) return;
+      var started = false;
+      try {
+        final source = await chordAudioSource(
+          '${instrument.index}:${chord.trim()}:$position',
+          () => ChordDiagrams.getAudio(
+            chord,
+            position: position,
+            instrument: instrument,
+          ),
+        );
+        if (source == null) return;
+        await player.stop();
+        if (request != _request) return;
+        await player.play(source);
+        started = true;
+      } finally {
+        if (request == _request) {
+          if (started) {
+            _strings = ChordDiagrams.getSoundingStrings(
+              chord,
+              position: position,
+              instrument: instrument,
+            );
+          } else {
+            _playback.value = null;
+          }
+        }
+      }
+    });
+  }
+
+  /// Stops the playback if [owner] started it.
+  static Future<void> stop(Object owner) {
+    if (!identical(_playback.value?.owner, owner)) return Future<void>.value();
+    ++_request;
+    _strings = const [];
+    _playback.value = null;
+    return _enqueue(() => player.stop());
+  }
+
+  static Future<void> _enqueue(Future<void> Function() command) {
+    final result = _queue.then((_) => command());
+    // The caller gets the error; the next command must still run.
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+}

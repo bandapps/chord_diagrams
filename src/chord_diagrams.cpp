@@ -1,5 +1,7 @@
 #include "chord_diagrams.h"
 
+#include "chord_synth.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -77,6 +79,7 @@ struct RenderSettings {
   std::string fret_number_color = "#444444";
   std::string tuning_color = "#444444";
   std::string title_color = "#444444";
+  std::string highlight_color = "#FF8800";
   bool hide_title = false;
   bool hide_tuning = false;
 };
@@ -85,6 +88,7 @@ static std::mutex g_mutex;
 static RenderSettings g_render_settings;
 static std::unordered_map<std::string, std::string> g_svg_cache;
 static std::unordered_map<std::string, std::string> g_suffixes_cache;
+static std::unordered_map<std::string, std::string> g_midi_notes_cache;
 static const size_t kMaxCacheSize = 2048;
 
 // --- Helpers ---
@@ -820,7 +824,98 @@ static void settings_set_color_internal(
   else if (key == "fretNumberColor") g_render_settings.fret_number_color = value;
   else if (key == "tuningColor") g_render_settings.tuning_color = value;
   else if (key == "titleColor") g_render_settings.title_color = value;
+  else if (key == "highlightColor") g_render_settings.highlight_color = value;
   g_svg_cache.clear();
+}
+
+// --- Audio ---
+
+static bool voicing_for(
+    const std::string& label, int32_t position, Instrument instrument,
+    Voicing& out_voicing) {
+  std::string root, suffix;
+  if (position < 0 || !parse_simple_chord(label, root, suffix)) return false;
+  const auto candidates = candidates_for_label(root, suffix, instrument);
+  if (position >= static_cast<int32_t>(candidates.size())) return false;
+  out_voicing = candidates[position];
+  return true;
+}
+
+// MIDI note per string, -1 for muted strings.
+static std::vector<int> midi_notes_for(
+    const Voicing& voicing, Instrument instrument) {
+  // Same tuning as tuning_for(), as MIDI note numbers.
+  static const std::array<int, 6> kGuitarOpen = {40, 45, 50, 55, 59, 64};
+  static const std::array<int, 4> kUkuleleOpen = {67, 60, 64, 69};
+  const int* open =
+      instrument == kUkulele ? kUkuleleOpen.data() : kGuitarOpen.data();
+
+  std::vector<int> notes;
+  for (int i = 0; i < voicing.string_count; ++i) {
+    const int fret = voicing.frets[i];
+    notes.push_back(fret < 0 ? -1 : open[i] + fret);
+  }
+  return notes;
+}
+
+// Overlay for the playing string. Uses the geometry of render_svg() and
+// render_svg_horizontal(); an integration test compares the positions.
+static std::string render_highlight_svg(
+    const Voicing& voicing, bool horizontal, int string_index) {
+  static const std::array<double, 5> positions_fret = {-4, 6.5, 18, 30, 42};
+  static const std::array<double, 5> positions_finger = {-3, 8, 19.5, 31.5, 43.5};
+  const auto& s = g_render_settings;
+  const char* color = s.highlight_color.c_str();
+  const double neck_width = (voicing.string_count - 1) * 10.0;
+  const int fret = voicing.frets[string_index];
+  const int rel = fret == 0 ? 0 : render_fret_index(voicing, fret);
+
+  int width, height, neck_x, neck_y;
+  double x, y, text_x, text_y;
+  std::string line;
+  if (horizontal) {
+    neck_x = s.hide_tuning ? 8 : 18;
+    neck_y = s.hide_title ? 6 : 16;
+    width = neck_x + 48 + 4;
+    height = neck_y + static_cast<int>(neck_width) + 10;
+    x = text_x = positions_fret[rel];
+    y = neck_width - string_index * 10.0;
+    text_y = y + 1.5;
+    svg_appendf(line, "M 0 %.0f H 48", y);
+  } else {
+    neck_x = 15;
+    neck_y = s.hide_title ? 9 : 19;
+    width = static_cast<int>(neck_width) + 30;
+    height = 78 - (s.hide_title ? 10 : 0) - (s.hide_tuning ? 8 : 0);
+    x = text_x = string_index * 10.0;
+    y = positions_fret[rel];
+    text_y = positions_finger[rel];
+    svg_appendf(line, "M %.0f 0 V 48", x);
+  }
+
+  std::string out;
+  svg_appendf(out,
+      "<svg width=\"100%%\" xmlns=\"http://www.w3.org/2000/svg\" "
+      "preserveAspectRatio=\"xMinYMin meet\" viewBox=\"0 0 %d %d\">"
+      "<g transform=\"translate(%d, %d)\">",
+      width, height, neck_x, neck_y);
+  svg_appendf(out,
+      "<path stroke=\"%s\" stroke-width=\"1.2\" stroke-linecap=\"round\" "
+      "d=\"%s\"/>",
+      color, line.c_str());
+  svg_appendf(out,
+      "<circle stroke-width=\"0.25\" stroke=\"%s\" fill=\"%s\" "
+      "cx=\"%.1f\" cy=\"%.1f\" r=\"%d\"/>",
+      color, color, x, y, fret == 0 ? 2 : 4);
+  const int finger = voicing.fingers[string_index];
+  if (fret > 0 && finger > 0) {
+    svg_appendf(out,
+        "<text font-size=\"3pt\" font-family=\"ChordFont, Verdana, sans-serif\" "
+        "text-anchor=\"middle\" fill=\"%s\" x=\"%.1f\" y=\"%.1f\">%d</text>",
+        s.finger_text_color.c_str(), text_x, text_y, finger);
+  }
+  out += "</g></svg>";
+  return out;
 }
 
 }  // namespace
@@ -992,6 +1087,64 @@ const char* chord_diagrams_get_suffixes_v2(const char* note, int32_t instrument)
   return inserted.first->second.c_str();
 }
 
+// --- Audio ---
+
+const char* chord_diagrams_get_midi_notes(
+    const char* chord_label, int32_t position, int32_t instrument) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  const Instrument inst = clamp_instrument(instrument);
+  const std::string trimmed = trim_ascii(chord_label);
+  Voicing voicing;
+  if (!voicing_for(trimmed, position, inst, voicing)) return "";
+
+  std::string result;
+  for (int note : midi_notes_for(voicing, inst)) {
+    if (!result.empty()) result += '\n';
+    result += std::to_string(note);
+  }
+  const std::string cache_key =
+      std::to_string(inst) + "#" + trimmed + "#" + std::to_string(position);
+  return g_midi_notes_cache.emplace(cache_key, std::move(result))
+      .first->second.c_str();
+}
+
+int32_t chord_diagrams_render_wav(
+    const char* chord_label, int32_t position, int32_t instrument,
+    int32_t interval_ms, uint8_t* buffer, int32_t capacity) {
+  const Instrument inst = clamp_instrument(instrument);
+  Voicing voicing;
+  if (!voicing_for(trim_ascii(chord_label), position, inst, voicing)) return 0;
+  std::vector<int> notes = midi_notes_for(voicing, inst);
+  notes.erase(std::remove(notes.begin(), notes.end(), -1), notes.end());
+  if (notes.empty()) return 0;
+
+  const chord_synth::Voice& voice = inst == kUkulele
+      ? chord_synth::ukulele_voice()
+      : chord_synth::guitar_voice();
+  const double interval = std::clamp<int32_t>(interval_ms, 0, 2000) / 1000.0;
+  const int32_t size = chord_synth::wav_size(voice, notes.size(), interval);
+  if (buffer != nullptr && capacity >= size) {
+    chord_synth::render_wav(notes, voice, interval, buffer);
+  }
+  return size;
+}
+
+const char* chord_diagrams_get_highlight_svg(
+    const char* chord_label, int32_t position, int32_t instrument,
+    int32_t horizontal, int32_t string_index) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  Voicing voicing;
+  if (!voicing_for(trim_ascii(chord_label), position,
+          clamp_instrument(instrument), voicing) ||
+      string_index < 0 || string_index >= voicing.string_count ||
+      voicing.frets[string_index] < 0) {
+    return "";
+  }
+  static std::string svg;
+  svg = render_highlight_svg(voicing, horizontal != 0, string_index);
+  return svg.c_str();
+}
+
 // --- Original API (guitar defaults) ---
 
 const char* chord_diagrams_get_diagram_svg(const char* chord_label, int32_t position) {
@@ -1015,6 +1168,7 @@ const char* chord_diagrams_get_suffixes(const char* note) {
 void chord_diagrams_settings_reset(void) {
   std::lock_guard<std::mutex> lock(g_mutex);
   g_render_settings = RenderSettings{};
+  g_svg_cache.clear();
 }
 
 void chord_diagrams_settings_set_number(const char* key, double value) {

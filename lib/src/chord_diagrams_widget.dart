@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'chord_diagrams_api.dart';
 import 'chord_diagrams_settings.dart';
+import 'chord_play_button.dart';
 import 'chord_svg_painter_cache.dart';
 import 'instrument.dart';
 
@@ -11,6 +12,7 @@ import 'instrument.dart';
 /// ChordDiagram(chord: 'G', width: 300)
 /// ChordDiagram(chord: 'C', width: 200, instrument: Instrument.ukulele)
 /// ChordDiagram(chord: 'G', width: 300, horizontal: true)
+/// ChordDiagram(chord: 'G', width: 300, showPlayButton: true)
 /// ```
 class ChordDiagram extends StatelessWidget {
   const ChordDiagram({
@@ -21,6 +23,7 @@ class ChordDiagram extends StatelessWidget {
     this.width,
     this.height,
     this.horizontal = false,
+    this.showPlayButton = false,
   });
 
   /// The chord label (e.g. `'G'`, `'Am7'`, `'F#m'`).
@@ -42,6 +45,11 @@ class ChordDiagram extends StatelessWidget {
   /// left, and the first string (guitar high E, ukulele A) is on top, as in
   /// tablature. Defaults to `false` (vertical).
   final bool horizontal;
+
+  /// Shows a button in the corner of the diagram that plays the chord, one
+  /// string after another, and highlights the playing string. Defaults to
+  /// `false`. See [ChordDiagramsSettings.setHighlightColor].
+  final bool showPlayButton;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +93,15 @@ class ChordDiagram extends StatelessWidget {
     return SizedBox(
       width: w,
       height: h,
-      child: CustomPaint(painter: painter),
+      child: showPlayButton
+          ? PlayableChordDiagram(
+              painter: painter,
+              chord: chord,
+              position: position,
+              instrument: instrument,
+              horizontal: horizontal,
+            )
+          : CustomPaint(painter: painter),
     );
   }
 }

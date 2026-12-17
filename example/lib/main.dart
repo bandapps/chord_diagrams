@@ -42,6 +42,7 @@ class _DemoHomeState extends State<DemoHome> {
   bool _showAllPositions = false;
   bool _showAllChords = false;
   bool _horizontal = false;
+  bool _showPlayButton = false;
 
   late final List<String> _notes = ChordDiagrams.getNotes();
 
@@ -83,6 +84,7 @@ class _DemoHomeState extends State<DemoHome> {
       instrument: _instrument,
       width: width,
       horizontal: _horizontal,
+      showPlayButton: _showPlayButton,
     );
   }
 
@@ -217,6 +219,12 @@ class _DemoHomeState extends State<DemoHome> {
                   selected: _horizontal,
                   onPressed: () => setState(() => _horizontal = !_horizontal),
                 ),
+                _buildChip(
+                  label: 'Play Button',
+                  selected: _showPlayButton,
+                  onPressed: () =>
+                      setState(() => _showPlayButton = !_showPlayButton),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -256,7 +264,8 @@ class _DemoHomeState extends State<DemoHome> {
                 'ChordDiagram(chord: "$_chord", '
                 'instrument: Instrument.${_instrument.name}, '
                 'position: $_position'
-                '${_horizontal ? ', horizontal: true' : ''})',
+                '${_horizontal ? ', horizontal: true' : ''}'
+                '${_showPlayButton ? ', showPlayButton: true' : ''})',
                 style: const TextStyle(
                   fontFamily: 'Menlo',
                   fontSize: 13,
