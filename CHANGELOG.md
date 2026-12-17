@@ -12,8 +12,6 @@
   the notes or the sound with your own player.
 - Fixed: `ChordDiagramsSettings.reset()` did not update diagrams that had
   already been rendered.
-- Fixed: the licenses of chords-db and Noto Sans were missing on the license
-  page of apps.
 - Changed: new dependency `audioplayers`. It raises the minimum iOS version
   to 13.0, and Linux builds now need the GStreamer development packages.
 
