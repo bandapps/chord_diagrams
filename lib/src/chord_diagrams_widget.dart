@@ -52,7 +52,7 @@ class ChordDiagram extends StatelessWidget {
   ///
   /// Colors: [ChordDiagramsSettings.setPlayButtonColor],
   /// [ChordDiagramsSettings.setPlayButtonIconColor] and
-  /// [ChordDiagramsSettings.setHighlightColor].
+  /// [ChordDiagramsSettings.setStringHighlightColor].
   final bool showPlayButton;
 
   @override

@@ -6,7 +6,7 @@ void main() async {
   await ChordDiagrams.ensureInitialized();
   ChordDiagramsSettings.setPlayButtonColor('#D8A84F');
   ChordDiagramsSettings.setPlayButtonIconColor('#101820');
-  ChordDiagramsSettings.setHighlightColor('#2A9D8F');
+  ChordDiagramsSettings.setStringHighlightColor('#2A9D8F');
   runApp(const ChordDiagramsExampleApp());
 }
 

@@ -1002,7 +1002,7 @@ void main() {
 
       ChordDiagramsSettings.setPlayButtonColor('#FF0000');
       ChordDiagramsSettings.setPlayButtonIconColor('#00FF00');
-      ChordDiagramsSettings.setHighlightColor('#0000FF');
+      ChordDiagramsSettings.setStringHighlightColor('#0000FF');
       final key = GlobalKey();
       await tester.pumpWidget(
         Center(child: RepaintBoundary(key: key, child: diagram('E'))),
