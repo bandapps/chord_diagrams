@@ -4,6 +4,7 @@ import 'chord_diagrams_api.dart';
 import 'chord_diagrams_settings.dart';
 import 'chord_play_button.dart';
 import 'chord_svg_painter_cache.dart';
+import 'guitar_sound.dart';
 import 'instrument.dart';
 
 /// Renders a chord diagram as a widget.
@@ -24,6 +25,7 @@ class ChordDiagram extends StatelessWidget {
     this.height,
     this.horizontal = false,
     this.showPlayButton = false,
+    this.guitarSound = GuitarSound.standard,
   });
 
   /// The chord label (e.g. `'G'`, `'Am7'`, `'F#m'`).
@@ -54,6 +56,9 @@ class ChordDiagram extends StatelessWidget {
   /// [ChordDiagramsSettings.setPlayButtonIconColor] and
   /// [ChordDiagramsSettings.setStringHighlightColor].
   final bool showPlayButton;
+
+  /// The sound of the play button. Has no effect on the ukulele.
+  final GuitarSound guitarSound;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +109,9 @@ class ChordDiagram extends StatelessWidget {
               position: position,
               instrument: instrument,
               horizontal: horizontal,
+              guitarSound: instrument == Instrument.guitar
+                  ? guitarSound
+                  : GuitarSound.standard,
             )
           : CustomPaint(painter: painter),
     );

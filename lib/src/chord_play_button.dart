@@ -8,6 +8,7 @@ import 'chord_diagrams_api.dart';
 import 'chord_diagrams_settings.dart';
 import 'chord_svg_painter.dart';
 import 'chord_svg_painter_cache.dart';
+import 'guitar_sound.dart';
 import 'instrument.dart';
 
 /// A chord diagram with a play button that highlights the playing string.
@@ -20,6 +21,7 @@ class PlayableChordDiagram extends StatefulWidget {
     required this.position,
     required this.instrument,
     required this.horizontal,
+    required this.guitarSound,
   });
 
   final ChordSvgPainter painter;
@@ -27,6 +29,7 @@ class PlayableChordDiagram extends StatefulWidget {
   final int position;
   final Instrument instrument;
   final bool horizontal;
+  final GuitarSound guitarSound;
 
   @override
   State<PlayableChordDiagram> createState() => _PlayableChordDiagramState();
@@ -41,7 +44,8 @@ class _PlayableChordDiagramState extends State<PlayableChordDiagram> {
     super.didUpdateWidget(oldWidget);
     if (widget.chord != oldWidget.chord ||
         widget.position != oldWidget.position ||
-        widget.instrument != oldWidget.instrument) {
+        widget.instrument != oldWidget.instrument ||
+        widget.guitarSound != oldWidget.guitarSound) {
       _release();
       _owner = Object();
     }
@@ -68,6 +72,7 @@ class _PlayableChordDiagramState extends State<PlayableChordDiagram> {
         widget.chord,
         position: widget.position,
         instrument: widget.instrument,
+        guitarSound: widget.guitarSound,
         owner: _owner,
       );
     }

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'proxy_ffi.dart';
 import 'proxy_ffi_utf8.dart';
 import 'init.dart';
+import 'guitar_sound.dart';
 import 'instrument.dart';
 
 const _fontAsset = 'packages/chord_diagrams/assets/fonts/NotoSans-Variable.ttf';
@@ -17,9 +18,9 @@ typedef _NativeGetPositionCountV2Dart = int Function(Pointer<Utf8>, int);
 typedef _NativeGetMidiNotesC = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
 typedef _NativeGetMidiNotesDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
 typedef _NativeRenderWavC =
-    Int32 Function(Pointer<Utf8>, Int32, Int32, Int32, Pointer<Uint8>, Int32);
+    Int32 Function(Pointer<Utf8>, Int32, Int32, Int32, Int32, Pointer<Uint8>, Int32);
 typedef _NativeRenderWavDart =
-    int Function(Pointer<Utf8>, int, int, int, Pointer<Uint8>, int);
+    int Function(Pointer<Utf8>, int, int, int, int, Pointer<Uint8>, int);
 typedef _NativeGetHighlightSvgC =
     Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32, Int32, Int32);
 typedef _NativeGetHighlightSvgDart =
@@ -239,7 +240,8 @@ class ChordDiagrams {
   /// The strings are picked one after another, [stringInterval] apart, in the
   /// order of [getMidiNotes], and ring out together.
   ///
-  /// Returns an empty list for unsupported chords.
+  /// [guitarSound] has no effect on the ukulele. Returns an empty list for
+  /// unsupported chords.
   ///
   /// `ChordDiagram(showPlayButton: true)` plays it for you. Use this method
   /// to play or store the sound yourself.
@@ -247,6 +249,7 @@ class ChordDiagrams {
     String chord, {
     int position = 0,
     Instrument instrument = Instrument.guitar,
+    GuitarSound guitarSound = GuitarSound.standard,
   }) {
     final trimmed = chord.trim();
     if (trimmed.isEmpty || position < 0) return Uint8List(0);
@@ -261,6 +264,7 @@ class ChordDiagrams {
         chordPointer,
         position,
         instrument.index,
+        guitarSound.index,
         stringInterval.inMilliseconds,
         nullptr.cast<Uint8>(),
         0,
@@ -273,6 +277,7 @@ class ChordDiagrams {
           chordPointer,
           position,
           instrument.index,
+          guitarSound.index,
           stringInterval.inMilliseconds,
           buffer,
           size,

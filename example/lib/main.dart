@@ -46,6 +46,7 @@ class _DemoHomeState extends State<DemoHome> {
   bool _showAllChords = false;
   bool _horizontal = false;
   bool _showPlayButton = false;
+  GuitarSound _guitarSound = GuitarSound.standard;
 
   late final List<String> _notes = ChordDiagrams.getNotes();
 
@@ -88,6 +89,7 @@ class _DemoHomeState extends State<DemoHome> {
       width: width,
       horizontal: _horizontal,
       showPlayButton: _showPlayButton,
+      guitarSound: _guitarSound,
     );
   }
 
@@ -228,6 +230,17 @@ class _DemoHomeState extends State<DemoHome> {
                   onPressed: () =>
                       setState(() => _showPlayButton = !_showPlayButton),
                 ),
+                if (_showPlayButton && _instrument == Instrument.guitar)
+                  for (final (sound, label) in const [
+                    (GuitarSound.standard, 'Standard'),
+                    (GuitarSound.electricClean, 'E-Guitar Clean'),
+                    (GuitarSound.electricCrunch, 'E-Guitar Crunch'),
+                  ])
+                    _buildChip(
+                      label: label,
+                      selected: _guitarSound == sound,
+                      onPressed: () => setState(() => _guitarSound = sound),
+                    ),
               ],
             ),
             const SizedBox(height: 16),
@@ -272,7 +285,8 @@ class _DemoHomeState extends State<DemoHome> {
                 'instrument: Instrument.${_instrument.name}, '
                 'position: $_position'
                 '${_horizontal ? ', horizontal: true' : ''}'
-                '${_showPlayButton ? ', showPlayButton: true' : ''})',
+                '${_showPlayButton ? ', showPlayButton: true' : ''}'
+                '${_showPlayButton && _instrument == Instrument.guitar && _guitarSound != GuitarSound.standard ? ', guitarSound: GuitarSound.${_guitarSound.name}' : ''})',
                 style: const TextStyle(
                   fontFamily: 'Menlo',
                   fontSize: 13,
