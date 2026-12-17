@@ -2,7 +2,7 @@
 
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart' show PlayerState;
+import 'package:audioplayers/audioplayers.dart' show AudioEventType, PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
@@ -770,6 +770,38 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pumpUntil(tester, () => !isPlaying());
       expect(isPlaying(), isFalse);
+    });
+
+    // Without this, a chord stopped while its audio is still loading would
+    // start anyway and be audible until the queued stop runs.
+    testWidgets('stopping while loading never starts the sound', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Center(child: diagram('F')));
+
+      final states = <PlayerState>[];
+      var stoppedWhileLoading = false;
+      final stateSubscription = player.onPlayerStateChanged.listen(states.add);
+      // "prepared" marks the gap between loading and starting.
+      final eventSubscription = player.eventStream.listen((event) {
+        if (event.eventType != AudioEventType.prepared ||
+            event.isPrepared != true ||
+            stoppedWhileLoading) {
+          return;
+        }
+        stoppedWhileLoading = true;
+        ChordAudioPlayer.stop(ChordAudioPlayer.playback.value!.owner);
+      });
+
+      await tester.tap(button('Play F'));
+      await pumpUntil(tester, () => stoppedWhileLoading);
+      await tester.pump(const Duration(milliseconds: 500));
+      await stateSubscription.cancel();
+      await eventSubscription.cancel();
+
+      expect(stoppedWhileLoading, isTrue);
+      expect(states, isNot(contains(PlayerState.playing)));
+      expect(button('Play F'), findsOneWidget);
     });
 
     // Without this, a layout change in the diagram renderers would leave the

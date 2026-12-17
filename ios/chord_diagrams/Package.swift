@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "chord_diagrams",
     platforms: [
-        .iOS("12.0"),
+        .iOS("13.0"),
     ],
     products: [
         .library(name: "chord-diagrams", targets: ["chord_diagrams"]),

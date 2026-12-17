@@ -105,7 +105,11 @@ class ChordAudioPlayer {
         if (source == null) return;
         await player.stop();
         if (request != _request) return;
-        await player.play(source);
+        // Not play(): it loads and starts in one go, so a stop that arrives
+        // while loading would only take effect after the sound has started.
+        await player.setSource(source);
+        if (request != _request) return;
+        await player.resume();
         started = true;
       } finally {
         if (request == _request) {

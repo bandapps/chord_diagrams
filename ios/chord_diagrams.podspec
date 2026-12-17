@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'chord_diagrams'
-  s.version          = '0.8.1'
+  s.version          = '0.9.0'
   s.summary          = 'Native chord diagram generator for Flutter.'
   s.description      = <<-DESC
 Native FFI plugin that generates chord diagram SVGs from chord labels.
@@ -11,7 +11,7 @@ Native FFI plugin that generates chord diagram SVGs from chord labels.
   s.source           = { :path => '.' }
   s.source_files = 'chord_diagrams/Sources/chord_diagrams/**/*.{h,c,cc,cpp,cxx,m,mm,swift}'
   s.public_header_files = 'chord_diagrams/Sources/chord_diagrams/include/**/*.h'
-  s.platform = :ios, '12.0'
+  s.platform = :ios, '13.0'
 
   s.dependency 'Flutter'
 

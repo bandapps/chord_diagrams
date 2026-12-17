@@ -1,6 +1,6 @@
 name: chord_diagrams
 description: Fast guitar and ukulele chord diagrams from simple chord labels.
-version: 0.8.1
+version: 0.9.0
 homepage: https://github.com/bandapps/chord_diagrams
 repository: https://github.com/bandapps/chord_diagrams
 issue_tracker: https://github.com/bandapps/chord_diagrams/issues

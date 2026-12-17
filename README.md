@@ -1,8 +1,8 @@
 # chord_diagrams
 
 Guitar and ukulele chord diagrams for Flutter — just pass a chord name
-like `G`, `Em7`, or `Dsus4` and get a rendered diagram. Built-in renderer,
-no external dependencies needed.
+like `G`, `Em7`, or `Dsus4` and get a rendered diagram, with an optional
+play button to hear it.
 
 
 ## Features
@@ -11,6 +11,8 @@ no external dependencies needed.
 - Fast native C++ core for chord parsing, voicing selection, and SVG generation.
 - Ready-to-use `ChordDiagram` widget with built-in SVG renderer.
 - Vertical and horizontal layouts, usable side by side.
+- Optional play button: plays the chord string by string and highlights the
+  playing string. The sound is synthesized, no audio samples are bundled.
 - Query available notes and suffixes for chord pickers.
 - All platforms: Android, iOS, macOS, Windows, Linux, and Web.
 
@@ -40,7 +42,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  chord_diagrams: ^0.8.1
+  chord_diagrams: ^0.9.0
 ```
 
 Then install dependencies:
@@ -69,7 +71,6 @@ Future<void> main() async {
   runApp(const MaterialApp(
     home: Scaffold(
       body: Center(
-        // Built-in renderer, no extra dependencies needed.
         // position: voicing index (0 = most common).
         // Use ChordDiagrams.getPositionCount('G') to get the total.
         child: ChordDiagram(
@@ -100,6 +101,35 @@ ChordDiagrams.ukulele('C', horizontal: true);
 
 Vertical and horizontal diagrams can be used on the same screen. Styling
 settings apply to both layouts.
+
+## Play Button
+
+Pass `showPlayButton: true` to add a button that plays the chord one string
+after another. The playing string is highlighted, muted strings are skipped.
+Tapping the button again stops the sound, and only one diagram plays at a time.
+
+```dart
+ChordDiagram(chord: 'E', width: 300, showPlayButton: true)
+
+ChordDiagramsSettings.setHighlightColor('#FF8800'); // default
+```
+
+To use your own player, get the notes or the sound directly:
+
+```dart
+ChordDiagrams.getMidiNotes('E'); // [40, 47, 52, 56, 59, 64]
+ChordDiagrams.getAudio('E');     // WAV file as Uint8List
+```
+
+Both take `position` and `instrument`, like `ChordDiagram`.
+
+Playback uses [audioplayers](https://pub.dev/packages/audioplayers). On Linux
+it needs the GStreamer development packages to build, even if the play button
+is not used:
+
+```bash
+sudo apt-get install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+```
 
 ## Build A Chord Picker
 
@@ -144,6 +174,7 @@ ChordDiagramsSettings.setMutedColor('#444444');
 ChordDiagramsSettings.setFretNumberColor('#444444');
 ChordDiagramsSettings.setTuningColor('#444444');
 ChordDiagramsSettings.setTitleColor('#444444');
+ChordDiagramsSettings.setHighlightColor('#FF8800');
 
 ChordDiagramsSettings.setHideTitle(true);
 ChordDiagramsSettings.setHideTuning(true);
@@ -168,7 +199,7 @@ Minimum requirements:
 | Platform | Minimum |
 |---|---|
 | Android | API 24 |
-| iOS | 12.0 |
+| iOS | 13.0 |
 | macOS | 10.15 |
 | Windows | Windows 10 |
 | Linux | x64, arm64 |

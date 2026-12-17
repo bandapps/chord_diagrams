@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'chord_diagrams'
-  s.version          = '0.8.1'
+  s.version          = '0.9.0'
   s.summary          = 'Native chord diagram generator for Flutter.'
   s.description      = <<-DESC
 Native FFI plugin that generates chord diagram SVGs from chord labels.
