@@ -6,6 +6,8 @@ import 'package:audioplayers/audioplayers.dart' show AudioEventType, PlayerState
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
+// ignore: implementation_imports
+import 'package:chord_diagrams/src/chord_svg_painter.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show StandardMethodCodec;
 import 'package:flutter/widgets.dart';
@@ -803,6 +805,54 @@ void main() {
       expect(stoppedWhileLoading, isTrue);
       expect(states, isNot(contains(PlayerState.playing)));
       expect(button('Play F'), findsOneWidget);
+    });
+
+    // Without this, turning a diagram while it plays could stop the sound or
+    // leave the highlight in the old layout, beside the strings.
+    testWidgets('highlight follows when the layout is switched', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      Widget turned(bool horizontal) => Center(
+            child: ChordDiagram(
+              chord: 'E',
+              width: 200,
+              horizontal: horizontal,
+              showPlayButton: true,
+            ),
+          );
+      await tester.pumpWidget(turned(false));
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+
+      for (final horizontal in [true, false]) {
+        await tester.pumpWidget(turned(horizontal));
+        expect(isPlaying(), isTrue);
+        expect(button('Stop E'), findsOneWidget);
+
+        final string = ChordAudioPlayer.playback.value!.stringIndex!;
+        final paint = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .singleWhere((w) => w.foregroundPainter != null);
+        final expected = ChordSvgPainter(ChordDiagrams.getHighlightSvg(
+          'E',
+          position: 0,
+          instrument: Instrument.guitar,
+          horizontal: horizontal,
+          stringIndex: string,
+        ));
+        // shouldRepaint compares the drawing.
+        expect(expected.shouldRepaint(paint.foregroundPainter! as ChordSvgPainter),
+            isFalse);
+
+        // The highlight keeps moving after the switch.
+        await pumpUntil(
+          tester,
+          () => ChordAudioPlayer.playback.value?.stringIndex == string + 1,
+        );
+        expect(ChordAudioPlayer.playback.value?.stringIndex, string + 1);
+      }
+
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
     });
 
     // Without this, a device that cannot play (e.g. a PC without a sound card)
