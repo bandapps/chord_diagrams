@@ -48,7 +48,11 @@ class ChordDiagram extends StatelessWidget {
 
   /// Shows a button in the corner of the diagram that plays the chord, one
   /// string after another, and highlights the playing string. Defaults to
-  /// `false`. See [ChordDiagramsSettings.setHighlightColor].
+  /// `false`.
+  ///
+  /// Colors: [ChordDiagramsSettings.setPlayButtonColor],
+  /// [ChordDiagramsSettings.setPlayButtonIconColor] and
+  /// [ChordDiagramsSettings.setHighlightColor].
   final bool showPlayButton;
 
   @override

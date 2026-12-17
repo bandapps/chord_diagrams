@@ -126,10 +126,10 @@ class _PlayableChordDiagramState extends State<PlayableChordDiagram> {
           child: CustomPaint(
             painter: _PlayIconPainter(
               circleColor: ChordSvgPainter.parseColor(
-                ChordDiagramsSettings.dotColor,
+                ChordDiagramsSettings.playButtonColor,
               ),
               iconColor: ChordSvgPainter.parseColor(
-                ChordDiagramsSettings.fingerTextColor,
+                ChordDiagramsSettings.playButtonIconColor,
               ),
               placement: placement,
               playing: playing,

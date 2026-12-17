@@ -857,22 +857,86 @@ void main() {
       ChordDiagramsSettings.setHideTuning(false);
     });
 
+    // Raw RGBA pixels of [key]'s RepaintBoundary.
+    Future<ByteData> capture(GlobalKey key) async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData();
+      image.dispose();
+      return bytes!;
+    }
+
+    Future<ByteData> render(WidgetTester tester, Widget diagram) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        Center(child: RepaintBoundary(key: key, child: diagram)),
+      );
+      return capture(key);
+    }
+
+    // Without this, the color settings could be stored but not drawn, hit the
+    // wrong part, or survive reset().
+    testWidgets('button and highlight use the chosen colors', (tester) async {
+      int count(ByteData image, int rgba) {
+        var pixels = 0;
+        for (var i = 0; i < image.lengthInBytes; i += 4) {
+          if (image.getUint32(i) == rgba) pixels++;
+        }
+        return pixels;
+      }
+
+      const red = 0xFF0000FF, green = 0x00FF00FF, blue = 0x0000FFFF;
+      Future<(int, int, int)> colors(ByteData image) async =>
+          (count(image, red), count(image, green), count(image, blue));
+
+      await ChordAudioPlayer.player.setVolume(0);
+
+      // Unset, the button follows the dots.
+      ChordDiagramsSettings.setDotColor('#FF0000');
+      ChordDiagramsSettings.setFingerTextColor('#00FF00');
+      final plain = await render(
+        tester,
+        const ChordDiagram(chord: 'E', width: 200),
+      );
+      final following = await render(tester, diagram('E'));
+      expect(count(following, red), greaterThan(count(plain, red) + 500));
+      expect(count(following, green), greaterThan(count(plain, green) + 50));
+      ChordDiagramsSettings.reset();
+
+      ChordDiagramsSettings.setPlayButtonColor('#FF0000');
+      ChordDiagramsSettings.setPlayButtonIconColor('#00FF00');
+      ChordDiagramsSettings.setHighlightColor('#0000FF');
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        Center(child: RepaintBoundary(key: key, child: diagram('E'))),
+      );
+      var (circle, icon, highlight) = await colors(await capture(key));
+      expect(circle, greaterThan(500));
+      expect(icon, greaterThan(50));
+      expect(highlight, 0);
+
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      (circle, icon, highlight) = await colors(await capture(key));
+      expect(circle, greaterThan(500));
+      expect(icon, greaterThan(50));
+      expect(highlight, greaterThan(500));
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+
+      ChordDiagramsSettings.reset();
+      expect(await colors(await render(tester, diagram('E'))), (0, 0, 0));
+
+      expect(
+        () => ChordDiagramsSettings.setPlayButtonColor('red'),
+        throwsArgumentError,
+      );
+    });
+
     // Without this, the button could hide a finger dot, e.g. in horizontal
     // diagrams without a title, where there is no free space at the top.
     testWidgets('button never covers the diagram', (tester) async {
-      Future<ByteData> render(ChordDiagram diagram) async {
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          Center(child: RepaintBoundary(key: key, child: diagram)),
-        );
-        final boundary =
-            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final image = await boundary.toImage(pixelRatio: 2);
-        final bytes = await image.toByteData();
-        image.dispose();
-        return bytes!;
-      }
-
       // The first voicing with a dot on the last fret of the outer string that
       // is closest to the button.
       (String, int)? cornerVoicing(Instrument instrument, bool horizontal, String dot) {
@@ -909,8 +973,8 @@ void main() {
                   width: 300,
                   showPlayButton: button,
                 );
-            final plain = await render(build(false));
-            final withButton = await render(build(true));
+            final plain = await render(tester, build(false));
+            final withButton = await render(tester, build(true));
             var drawn = 0;
             var covered = 0;
             for (var i = 0; i < plain.lengthInBytes; i += 4) {

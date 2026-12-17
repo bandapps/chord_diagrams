@@ -4,6 +4,9 @@ import 'package:chord_diagrams/chord_diagrams.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ChordDiagrams.ensureInitialized();
+  ChordDiagramsSettings.setPlayButtonColor('#D8A84F');
+  ChordDiagramsSettings.setPlayButtonIconColor('#101820');
+  ChordDiagramsSettings.setHighlightColor('#2A9D8F');
   runApp(const ChordDiagramsExampleApp());
 }
 

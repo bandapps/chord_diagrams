@@ -5,7 +5,9 @@
 - Added: play button via `showPlayButton: true` on `ChordDiagram`. It plays
   the chord string by string and highlights the playing string. The sound is
   synthesized natively, no audio samples are bundled.
-- Added: `ChordDiagramsSettings.setHighlightColor()` for the playing string.
+- Added: `ChordDiagramsSettings.setPlayButtonColor()`,
+  `setPlayButtonIconColor()` and `setHighlightColor()` to style the button and
+  the playing string.
 - Added: `ChordDiagrams.getMidiNotes()` and `ChordDiagrams.getAudio()` to use
   the notes or the sound with your own player.
 - Fixed: `ChordDiagramsSettings.reset()` did not update diagrams that had

@@ -110,9 +110,10 @@ Tapping the button again stops the sound, and only one diagram plays at a time.
 
 ```dart
 ChordDiagram(chord: 'E', width: 300, showPlayButton: true)
-
-ChordDiagramsSettings.setHighlightColor('#FF8800'); // default
 ```
+
+The colors of the button and the highlight can be changed, see
+[Styling](#styling).
 
 To use your own player, get the notes or the sound directly:
 
@@ -174,6 +175,10 @@ ChordDiagramsSettings.setMutedColor('#444444');
 ChordDiagramsSettings.setFretNumberColor('#444444');
 ChordDiagramsSettings.setTuningColor('#444444');
 ChordDiagramsSettings.setTitleColor('#444444');
+
+// Play button and playing string (showPlayButton: true)
+ChordDiagramsSettings.setPlayButtonColor('#444444');
+ChordDiagramsSettings.setPlayButtonIconColor('#FFFFFF');
 ChordDiagramsSettings.setHighlightColor('#FF8800');
 
 ChordDiagramsSettings.setHideTitle(true);
@@ -181,6 +186,9 @@ ChordDiagramsSettings.setHideTuning(true);
 
 ChordDiagramsSettings.reset();
 ```
+
+The values shown are the defaults. Until you set them, the play button follows
+the dot color and its symbol the finger number color.
 
 ## Supported Chords
 

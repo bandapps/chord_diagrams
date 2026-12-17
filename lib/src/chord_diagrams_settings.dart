@@ -28,11 +28,21 @@ class ChordDiagramsSettings {
   static const _defaultDotColor = '#444444';
   static const _defaultFingerTextColor = '#FFFFFF';
 
-  /// Current dot colors, so the play button matches the diagram.
+  /// Current dot colors, the defaults for the play button.
   @internal
   static String dotColor = _defaultDotColor;
   @internal
   static String fingerTextColor = _defaultFingerTextColor;
+
+  static String? _playButtonColor;
+  static String? _playButtonIconColor;
+
+  /// Play button colors. They follow the dots unless set explicitly.
+  @internal
+  static String get playButtonColor => _playButtonColor ?? dotColor;
+  @internal
+  static String get playButtonIconColor =>
+      _playButtonIconColor ?? fingerTextColor;
 
   /// Whether the title is hidden, which decides where the play button fits.
   @internal
@@ -50,6 +60,8 @@ class ChordDiagramsSettings {
         ))();
     dotColor = _defaultDotColor;
     fingerTextColor = _defaultFingerTextColor;
+    _playButtonColor = null;
+    _playButtonIconColor = null;
     hideTitle = false;
     generation++;
   }
@@ -91,6 +103,22 @@ class ChordDiagramsSettings {
   /// `ChordDiagram.showPlayButton`. Default: `'#FF8800'`.
   static void setHighlightColor(String hex) => _color('highlightColor', hex);
 
+  /// Sets the circle color of the play button, see
+  /// `ChordDiagram.showPlayButton`. Default: the dot color.
+  static void setPlayButtonColor(String hex) {
+    _checkColor(hex);
+    _playButtonColor = hex;
+    generation++;
+  }
+
+  /// Sets the color of the play and stop symbol inside the play button.
+  /// Default: the finger number color.
+  static void setPlayButtonIconColor(String hex) {
+    _checkColor(hex);
+    _playButtonIconColor = hex;
+    generation++;
+  }
+
   /// Hides the chord title above the diagram. Default: `false`.
   static void setHideTitle(bool hide) {
     _number('hideTitle', hide ? 1 : 0);
@@ -116,10 +144,14 @@ class ChordDiagramsSettings {
 
   static final _hexColor = RegExp(r'^#[0-9A-Fa-f]{3,8}$');
 
-  static void _color(String key, String value) {
+  static void _checkColor(String value) {
     if (!_hexColor.hasMatch(value)) {
       throw ArgumentError.value(value, 'value', 'Must be a CSS hex color (e.g. "#FF0000")');
     }
+  }
+
+  static void _color(String key, String value) {
+    _checkColor(value);
     final keyPointer = key.toNativeUtf8();
     final valuePointer = value.toNativeUtf8();
     try {
