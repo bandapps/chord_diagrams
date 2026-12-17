@@ -9,11 +9,15 @@ let package = Package(
     products: [
         .library(name: "chord-diagrams", targets: ["chord_diagrams"]),
     ],
-    dependencies: [],
+    dependencies: [
+        .package(name: "FlutterFramework", path: "../FlutterFramework"),
+    ],
     targets: [
         .target(
             name: "chord_diagrams",
-            dependencies: [],
+            dependencies: [
+                .product(name: "FlutterFramework", package: "FlutterFramework"),
+            ],
             path: "Sources/chord_diagrams",
             publicHeadersPath: "include",
             cSettings: [

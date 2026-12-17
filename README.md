@@ -40,7 +40,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  chord_diagrams: ^0.8.0
+  chord_diagrams: ^0.8.1
 ```
 
 Then install dependencies:

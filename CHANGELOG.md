@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+- Fixed: Flutter's warning about a missing `FlutterFramework` dependency in
+  the plugin's Swift package manifests for iOS and macOS.
+- Changed: the minimum versions are now Flutter 3.41 and Dart 3.11, as
+  required by `FlutterFramework`.
+
 ## 0.8.0
 
 - Added: horizontal layout via `horizontal: true` on `ChordDiagram`,
