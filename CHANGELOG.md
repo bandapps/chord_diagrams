@@ -12,8 +12,8 @@
   the notes or the sound with your own player.
 - Fixed: `ChordDiagramsSettings.reset()` did not update diagrams that had
   already been rendered.
-- Changed: new dependency `audioplayers`. It raises the minimum iOS version
-  to 13.0, and Linux builds now need the GStreamer development packages.
+- Changed: the minimum iOS version is now 13.0, and Linux builds need the
+  GStreamer development packages.
 
 ## 0.8.1
 
