@@ -767,6 +767,45 @@ void main() {
       }
     });
 
+    // Without this, the crunch sound would stay harsh while it rings out,
+    // because the amplifier is driven too hard.
+    testWidgets('crunch is almost clean when it fades', (tester) async {
+      // Share of the overtones above 1 kHz, independent of the level.
+      double overtones(Uint8List wav, double start, double end) {
+        final data = ByteData.sublistView(wav, 44);
+        final keep = math.exp(-2 * math.pi * 1000 / 44100);
+        var once = 0.0, twice = 0.0, previousIn = 0.0, previousOnce = 0.0;
+        var high = 0.0, all = 0.0;
+        final first = (start * 44100).round();
+        // Starts early, so the filter has settled.
+        for (var i = first - 2000; i < end * 44100; i++) {
+          final value = data.getInt16(i * 2, Endian.little).toDouble();
+          once = keep * (once + value - previousIn);
+          previousIn = value;
+          twice = keep * (twice + once - previousOnce);
+          previousOnce = once;
+          if (i < first) continue;
+          high += twice * twice;
+          all += value * value;
+        }
+        return math.sqrt(high / all);
+      }
+
+      for (final chord in ['E', 'Am', 'Gmaj7']) {
+        final lastString =
+            (ChordDiagrams.getMidiNotes(chord).length - 1) * 0.35;
+        final [clean, crunch] = [
+          for (final sound in [
+            GuitarSound.electricClean,
+            GuitarSound.electricCrunch,
+          ])
+            overtones(ChordDiagrams.getAudio(chord, guitarSound: sound),
+                lastString + 1.8, lastString + 2.2),
+        ];
+        expect(crunch / clean, lessThan(1.5), reason: chord);
+      }
+    });
+
     // Without this, the electric sounds would be cut off while still loud.
     testWidgets('electric sounds ring out and end silently', (tester) async {
       for (final sound in [GuitarSound.electricClean, GuitarSound.electricCrunch]) {

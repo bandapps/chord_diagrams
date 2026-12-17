@@ -298,15 +298,16 @@ inline void add_electric_string(
   for (size_t i = 0; i < string.size(); ++i) mix[offset + i] += string[i] / peak;
 }
 
-// Evens out the level like the sagging supply of a tube amplifier.
+// Evens out the level a little, like the sagging supply of a tube amplifier.
+// Slow enough to let the pick through.
 inline void compress(std::vector<double>& signal) {
-  const double attack = 1.0 - std::exp(-1.0 / (0.004 * kSampleRate));
+  const double attack = 1.0 - std::exp(-1.0 / (0.012 * kSampleRate));
   const double release = 1.0 - std::exp(-1.0 / (0.15 * kSampleRate));
   double energy = 0.0;
   for (double& value : signal) {
     const double power = value * value;
     energy += (power > energy ? attack : release) * (power - energy);
-    value *= std::pow(1.0 / (std::sqrt(energy) + 0.02), 0.6);
+    value *= std::pow(1.0 / (std::sqrt(energy) + 0.02), 0.3);
   }
 }
 
@@ -336,19 +337,20 @@ inline void clean_amp(std::vector<double>& mix) {
 }
 
 // Takes all strings at once, like a real amplifier: it is already driven by a
-// single string, so more strings sound denser but not louder.
+// single string, so more strings sound denser but not louder. The gain is low
+// enough for the sound to become cleaner as the strings fade.
 inline void crunch_amp(std::vector<double>& mix) {
   compress(mix);
-  apply(mix, high_pass(140, 0.7));
-  apply(mix, peaking(1100, 0.7, 8));
-  clip(mix, 4.0, 0.3);
-  apply(mix, high_pass(90, 0.7));
-  clip(mix, 4.0, 0.2);
+  apply(mix, high_pass(120, 0.7));
+  apply(mix, peaking(1000, 0.7, 3));
+  clip(mix, 3.2, 0.3);
+  apply(mix, high_pass(80, 0.7));
+  clip(mix, 1.6, 0.15);
   apply(mix, high_pass(40, 0.7));
   // Speaker
   apply(mix, high_pass(80, 0.9));
   apply(mix, peaking(120, 1.0, 3));
-  apply(mix, peaking(2800, 1.1, 6));
+  apply(mix, peaking(2800, 1.1, 3));
   apply(mix, low_pass(5000, 0.54));
   apply(mix, low_pass(5000, 1.31));
 }
@@ -467,9 +469,9 @@ inline void render_electric_wav(
     clean_amp(mix);
   }
   add_room(mix);
-  // A crunch sound hardly decays by itself.
+  // A crunch sound decays slowly by itself.
   if (crunch) {
-    die_away(mix, last_string + 0.8, 22);
+    die_away(mix, last_string + 0.8, 9);
   } else {
     die_away(mix, last_string + 2.0, 3);
   }
