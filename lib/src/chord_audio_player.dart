@@ -55,6 +55,25 @@ class ChordAudioPlayer {
 
   static Timer? _watchdog;
 
+  static bool _mixingEnabled = false;
+
+  // By default audioplayers requests the audio focus: a chord would stop the
+  // user's music and be paused without notice when another app plays a sound.
+  //
+  // Android only. On iOS the setting applies to the whole app and could break
+  // its own audio, e.g. a running recording, so it is left to the app.
+  static Future<void> _enableMixing() async {
+    if (_mixingEnabled ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await player.setAudioContext(
+      AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build(),
+    );
+    _mixingEnabled = true;
+  }
+
   /// The shared player, created on first use.
   @visibleForTesting
   static AudioPlayer get player => _player ??= _createPlayer();
@@ -95,8 +114,8 @@ class ChordAudioPlayer {
     );
   }
 
-  // The system can pause the sound without any event, e.g. when another app
-  // takes over or a call comes in. Asks the player directly instead of using
+  // Safety net: the system can still pause the sound without any event, e.g.
+  // on iOS when a call comes in. Asks the player directly instead of using
   // onPositionChanged, which also stands still while the app draws no frames.
   static void _watch(Object owner) {
     Duration? last;
@@ -143,6 +162,7 @@ class ChordAudioPlayer {
           ),
         );
         if (source == null) return;
+        await _enableMixing();
         await player.stop();
         if (request != _request) return;
         // Not play(): it loads and starts in one go, so a stop that arrives

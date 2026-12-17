@@ -2,12 +2,13 @@
 
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart' show AudioEventType, PlayerState;
+import 'package:audioplayers/audioplayers.dart' show AudioEventType, AudioPlayer, BytesSource, PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_svg_painter.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show MethodChannel, StandardMethodCodec;
 import 'package:flutter/widgets.dart';
@@ -950,6 +951,44 @@ void main() {
       await tester.tap(button('Stop A'));
       await pumpUntil(tester, () => !isPlaying());
     });
+
+    // Without this, a chord would go silent when another sound takes the audio
+    // focus, and playing a chord would stop the user's music for good.
+    testWidgets('chords mix with other sounds on Android', (tester) async {
+      final other = AudioPlayer();
+      addTearDown(other.dispose);
+      await other.setVolume(0);
+      await ChordAudioPlayer.player.setVolume(0);
+      final music = ChordDiagrams.getAudio('G');
+
+      Future<bool> advances(AudioPlayer player) async {
+        final before = await player.getCurrentPosition();
+        await tester.pump(const Duration(milliseconds: 400));
+        return await player.getCurrentPosition() != before;
+      }
+
+      await tester.pumpWidget(Center(child: diagram('E')));
+
+      // The other sound starts during the chord.
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      await other.play(BytesSource(music, mimeType: 'audio/wav'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await advances(ChordAudioPlayer.player), isTrue);
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+
+      // The chord starts during the other sound.
+      await other.play(BytesSource(music, mimeType: 'audio/wav'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(await advances(other), isTrue);
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+      // Still playing here, its position updates would outlive the test.
+      await other.stop();
+    }, skip: defaultTargetPlatform != TargetPlatform.android);
 
     // Without this, a sound paused by the system (another app takes over, a
     // call comes in) would leave the stop button and the highlight on forever.
