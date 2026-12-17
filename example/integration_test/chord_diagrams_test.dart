@@ -9,7 +9,7 @@ import 'package:chord_diagrams/src/chord_audio_player.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_svg_painter.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/services.dart' show StandardMethodCodec;
+import 'package:flutter/services.dart' show MethodChannel, StandardMethodCodec;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -579,6 +579,57 @@ void main() {
     });
   });
 
+  // Without this, colors with transparency would be drawn in a different color
+  // (alpha read as red) or opaque.
+  group('transparent colors', () {
+    testWidgets('follow CSS order in diagram and button', (tester) async {
+      // Pixels of half-transparent red on the white background.
+      Future<int> pinkPixels() async {
+        final key = GlobalKey();
+        await tester.pumpWidget(Center(
+          child: RepaintBoundary(
+            key: key,
+            child: const ChordDiagram(
+              chord: 'E',
+              width: 200,
+              showPlayButton: true,
+            ),
+          ),
+        ));
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final data = (await image.toByteData())!;
+        image.dispose();
+        var pixels = 0;
+        for (var i = 0; i < data.lengthInBytes; i += 4) {
+          if (data.getUint8(i) > 250 &&
+              (data.getUint8(i + 1) - 127).abs() < 12 &&
+              (data.getUint8(i + 2) - 127).abs() < 12) {
+            pixels++;
+          }
+        }
+        return pixels;
+      }
+
+      for (final color in ['#FF000080', '#F008']) {
+        ChordDiagramsSettings.setPlayButtonColor(color);
+        final onButton = await pinkPixels();
+        expect(onButton, greaterThan(500), reason: 'button $color');
+
+        ChordDiagramsSettings.setDotColor(color);
+        expect(await pinkPixels(), greaterThan(onButton + 500),
+            reason: 'dots $color');
+        ChordDiagramsSettings.reset();
+      }
+
+      for (final color in ['#12345', '#1234567']) {
+        expect(() => ChordDiagramsSettings.setDotColor(color),
+            throwsArgumentError);
+      }
+    });
+  });
+
   group('audio', () {
     // Without this, a wrong open-string pitch or fret offset would play a
     // different chord than the one drawn.
@@ -898,6 +949,27 @@ void main() {
       expect(isPlaying(), isTrue);
       await tester.tap(button('Stop A'));
       await pumpUntil(tester, () => !isPlaying());
+    });
+
+    // Without this, a sound paused by the system (another app takes over, a
+    // call comes in) would leave the stop button and the highlight on forever.
+    testWidgets('a silently paused sound resets the button', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Center(child: diagram('D')));
+      await tester.tap(button('Play D'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+
+      // Pauses the platform player only, as the system does: no event follows.
+      await const MethodChannel('xyz.luan/audioplayers')
+          .invokeMethod<void>('pause', {'playerId': player.playerId});
+      expect(isPlaying(), isTrue);
+      await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
+      await tester.pump();
+      expect(button('Play D'), findsOneWidget);
+      expect(highlights(tester), 0);
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
     });
 
     // Without this, a layout change in the diagram renderers would leave the

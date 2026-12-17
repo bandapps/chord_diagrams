@@ -15,7 +15,8 @@ typedef _NativeSettingsSetColorDart =
 
 /// Controls the visual style of generated chord diagrams.
 ///
-/// All color values are CSS hex strings (e.g. `'#FF0000'`).
+/// All color values are CSS hex strings (e.g. `'#FF0000'`), optionally with
+/// the alpha value last (`'#FF000080'`).
 /// Defaults are white background with `#444` lines and markers.
 /// Changing any setting invalidates the native SVG cache.
 class ChordDiagramsSettings {
@@ -142,7 +143,9 @@ class ChordDiagramsSettings {
     generation++;
   }
 
-  static final _hexColor = RegExp(r'^#[0-9A-Fa-f]{3,8}$');
+  static final _hexColor = RegExp(
+    r'^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$',
+  );
 
   static void _checkColor(String value) {
     if (!_hexColor.hasMatch(value)) {

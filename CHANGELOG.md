@@ -12,6 +12,8 @@
   the notes or the sound with your own player.
 - Fixed: `ChordDiagramsSettings.reset()` did not update diagrams that had
   already been rendered.
+- Fixed: colors with transparency (`#RRGGBBAA`, `#RGBA`) were drawn in the
+  wrong color. Alpha comes last, as in CSS.
 - Changed: the minimum iOS version is now 13.0, and Linux builds need the
   GStreamer development packages.
 

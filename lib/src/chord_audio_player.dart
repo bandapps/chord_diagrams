@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
@@ -51,6 +53,8 @@ class ChordAudioPlayer {
   /// Strings in playing order, empty until the audio has really started.
   static List<int> _strings = const [];
 
+  static Timer? _watchdog;
+
   /// The shared player, created on first use.
   @visibleForTesting
   static AudioPlayer get player => _player ??= _createPlayer();
@@ -61,6 +65,7 @@ class ChordAudioPlayer {
     player.onPlayerComplete.listen(
       (_) {
         if (_strings.isEmpty) return;
+        _watchdog?.cancel();
         _strings = const [];
         _playback.value = null;
       },
@@ -90,6 +95,30 @@ class ChordAudioPlayer {
     );
   }
 
+  // The system can pause the sound without any event, e.g. when another app
+  // takes over or a call comes in. Asks the player directly instead of using
+  // onPositionChanged, which also stands still while the app draws no frames.
+  static void _watch(Object owner) {
+    Duration? last;
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      Duration? position;
+      try {
+        position = await player.getCurrentPosition();
+      } on Exception catch (error, stackTrace) {
+        // Counts as standing still.
+        AudioLogger.error(error, stackTrace);
+        position = last;
+      }
+      if (!timer.isActive) return;
+      if (position == last) {
+        await stop(owner);
+      } else {
+        last = position;
+      }
+    });
+  }
+
   static Future<void> play(
     String chord, {
     required int position,
@@ -97,6 +126,7 @@ class ChordAudioPlayer {
     required Object owner,
   }) {
     final request = ++_request;
+    _watchdog?.cancel();
     _strings = const [];
     _playback.value = ChordPlayback(owner);
 
@@ -129,6 +159,7 @@ class ChordAudioPlayer {
               position: position,
               instrument: instrument,
             );
+            _watch(owner);
           } else {
             _playback.value = null;
           }
@@ -141,6 +172,7 @@ class ChordAudioPlayer {
   static Future<void> stop(Object owner) {
     if (!identical(_playback.value?.owner, owner)) return Future<void>.value();
     ++_request;
+    _watchdog?.cancel();
     _strings = const [];
     _playback.value = null;
     return _enqueue(() => player.stop());
