@@ -239,8 +239,7 @@ class ChordDiagrams {
   /// The strings are picked one after another, [stringInterval] apart, in the
   /// order of [getMidiNotes], and ring out together.
   ///
-  /// The sound is synthesized, no samples are bundled. Returns an empty list
-  /// for unsupported chords.
+  /// Returns an empty list for unsupported chords.
   ///
   /// `ChordDiagram(showPlayButton: true)` plays it for you. Use this method
   /// to play or store the sound yourself.

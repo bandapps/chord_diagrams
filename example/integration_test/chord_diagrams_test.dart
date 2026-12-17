@@ -7,6 +7,7 @@ import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart' show StandardMethodCodec;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -802,6 +803,51 @@ void main() {
       expect(stoppedWhileLoading, isTrue);
       expect(states, isNot(contains(PlayerState.playing)));
       expect(button('Play F'), findsOneWidget);
+    });
+
+    // Without this, a device that cannot play (e.g. a PC without a sound card)
+    // would raise an unhandled error in the app and leave the stop button on.
+    testWidgets('a playback error resets the button', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Center(child: diagram('A')));
+
+      // The message Windows sends when there is no audio device.
+      void failPlayback() => tester.binding.channelBuffers.push(
+            'xyz.luan/audioplayers/events/${player.playerId}',
+            const StandardMethodCodec().encodeErrorEnvelope(
+              code: '4',
+              message: 'MediaEngine error',
+            ),
+            (_) {},
+          );
+
+      for (final whileLoading in [true, false]) {
+        await tester.tap(button('Play A'));
+        if (whileLoading) {
+          await tester.pump();
+        } else {
+          await pumpUntil(tester, () => highlights(tester) == 1);
+        }
+        expect(button('Stop A'), findsOneWidget);
+
+        failPlayback();
+        await pumpUntil(
+          tester,
+          () => ChordAudioPlayer.playback.value == null && !isPlaying(),
+        );
+        await tester.pump();
+        expect(button('Play A'), findsOneWidget);
+        expect(highlights(tester), 0);
+        expect(isPlaying(), isFalse);
+      }
+
+      // The next tap works again.
+      await tester.tap(button('Play A'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(isPlaying(), isTrue);
+      await tester.tap(button('Stop A'));
+      await pumpUntil(tester, () => !isPlaying());
     });
 
     // Without this, a layout change in the diagram renderers would leave the

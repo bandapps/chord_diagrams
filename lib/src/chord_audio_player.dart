@@ -58,12 +58,22 @@ class ChordAudioPlayer {
   static AudioPlayer _createPlayer() {
     final player = AudioPlayer();
     player.onPositionChanged.listen(_onPosition);
-    player.onPlayerComplete.listen((_) {
-      if (_strings.isEmpty) return;
-      _strings = const [];
-      _playback.value = null;
-    });
+    player.onPlayerComplete.listen(
+      (_) {
+        if (_strings.isEmpty) return;
+        _strings = const [];
+        _playback.value = null;
+      },
+      onError: _onError,
+    );
     return player;
+  }
+
+  // Errors of the platform player, e.g. when there is no audio device.
+  // audioplayers has already logged them.
+  static void _onError(Object error) {
+    final owner = _playback.value?.owner;
+    if (owner != null) stop(owner);
   }
 
   static void _onPosition(Duration position) {
@@ -137,7 +147,15 @@ class ChordAudioPlayer {
   }
 
   static Future<void> _enqueue(Future<void> Function() command) {
-    final result = _queue.then((_) => command());
+    final result = _queue.then((_) async {
+      try {
+        await command();
+      } on Exception catch (error, stackTrace) {
+        // Playback can fail on any device. A tap on the play button has no
+        // caller that could handle it, so it is logged instead of thrown.
+        AudioLogger.error(error, stackTrace);
+      }
+    });
     // The caller gets the error; the next command must still run.
     _queue = result.then((_) {}, onError: (_) {});
     return result;

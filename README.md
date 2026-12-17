@@ -12,7 +12,7 @@ play button to hear it.
 - Ready-to-use `ChordDiagram` widget with built-in SVG renderer.
 - Vertical and horizontal layouts, usable side by side.
 - Optional play button: plays the chord string by string and highlights the
-  playing string. The sound is synthesized, no audio samples are bundled.
+  playing string.
 - Query available notes and suffixes for chord pickers.
 - All platforms: Android, iOS, macOS, Windows, Linux, and Web.
 

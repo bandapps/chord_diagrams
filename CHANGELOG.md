@@ -4,7 +4,7 @@
 
 - Added: play button via `showPlayButton: true` on `ChordDiagram`. It plays
   the chord string by string and highlights the playing string. The sound is
-  synthesized natively, no audio samples are bundled.
+  synthesized natively.
 - Added: `ChordDiagramsSettings.setPlayButtonColor()`,
   `setPlayButtonIconColor()` and `setHighlightColor()` to style the button and
   the playing string.
