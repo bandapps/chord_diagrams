@@ -1,5 +1,6 @@
 // ignore_for_file: invalid_use_of_internal_member
 
+import 'dart:async' show Timer;
 import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -980,6 +981,84 @@ void main() {
       // Much less than the two seconds it would go on by itself.
       await tester.pump(const Duration(milliseconds: 500));
       expect(isPlaying(), isFalse);
+    });
+
+    // Without this, computing the sound would freeze the app for several
+    // frames after a tap.
+    testWidgets('computing the sound does not block the app', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      var shortest = double.infinity;
+      // New chords every time, because played ones are cached.
+      for (final chord in ['Ebm7', 'F#m7', 'Abm7', 'Bbm7', 'C#m7']) {
+        await tester.pumpWidget(Center(child: electric(chord)));
+        final clock = Stopwatch()..start();
+        ChordDiagrams.getAudio(chord, guitarSound: GuitarSound.electricCrunch);
+        final computing = clock.elapsedMicroseconds;
+
+        // The longest time the app could not react, from the tap until the
+        // sound starts.
+        var longest = 0;
+        var last = clock.elapsedMicroseconds;
+        final timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
+          final now = clock.elapsedMicroseconds;
+          longest = math.max(longest, now - last);
+          last = now;
+        });
+        final owner = Object();
+        await ChordAudioPlayer.play(
+          chord,
+          position: 0,
+          instrument: Instrument.guitar,
+          guitarSound: GuitarSound.electricCrunch,
+          owner: owner,
+        );
+        timer.cancel();
+        expect(isPlaying(), isTrue);
+        await ChordAudioPlayer.stop(owner);
+        shortest = math.min(shortest, longest / computing);
+      }
+      // The best of five, since the system may pause the app at any time. If
+      // the sound was computed here, every attempt would take at least 1.
+      expect(shortest, lessThan(0.6));
+    });
+
+    // Without this, a chord that was stopped or replaced while it was still
+    // being computed would start afterwards.
+    testWidgets('taps while computing are respected', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [electric('Ebm9'), electric('Abm9')],
+          ),
+        ),
+      ));
+      final states = <PlayerState>[];
+      final subscription = player.onPlayerStateChanged.listen(states.add);
+
+      await tester.tap(button('Play Ebm9'));
+      await tester.pump();
+      await tester.tap(button('Stop Ebm9'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(states, isNot(contains(PlayerState.playing)));
+
+      await tester.tap(button('Play Abm9'));
+      await tester.tap(button('Play Ebm9'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      await subscription.cancel();
+      expect(states.where((s) => s == PlayerState.playing), hasLength(1));
+      expect(button('Stop Ebm9'), findsOneWidget);
+      expect(button('Play Abm9'), findsOneWidget);
+      expect(
+        File((player.source! as DeviceFileSource).path).readAsBytesSync(),
+        ChordDiagrams.getAudio('Ebm9',
+            guitarSound: GuitarSound.electricCrunch),
+      );
+      await tester.tap(button('Stop Ebm9'));
+      await pumpUntil(tester, () => !isPlaying());
     });
 
     // Without this, the audio cache would keep playing the previous sound.

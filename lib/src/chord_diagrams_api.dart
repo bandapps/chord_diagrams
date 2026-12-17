@@ -54,7 +54,7 @@ class ChordDiagrams {
   ///
   /// Safe to call multiple times — subsequent calls are no-ops.
   static Future<void> ensureInitialized() async {
-    _library ??= await loadChordDiagramsLibrary();
+    await loadLibrary();
     if (!_fontLoaded) {
       // Pre-load the bundled font so it is available before the first render.
       await rootBundle.load(_fontAsset);
@@ -63,6 +63,12 @@ class ChordDiagrams {
   }
 
   static bool _fontLoaded = false;
+
+  /// The part of [ensureInitialized] that also works in other isolates.
+  @internal
+  static Future<void> loadLibrary() async {
+    _library ??= await loadChordDiagramsLibrary();
+  }
 
   /// The underlying native dynamic library. Exposed for advanced use only.
   static DynamicLibrary get nativeLibrary {
@@ -245,6 +251,9 @@ class ChordDiagrams {
   ///
   /// `ChordDiagram(showPlayButton: true)` plays it for you. Use this method
   /// to play or store the sound yourself.
+  ///
+  /// Electric guitar sounds take long enough to compute (about 40 ms on a fast
+  /// computer) to drop a few frames.
   static Uint8List getAudio(
     String chord, {
     int position = 0,
