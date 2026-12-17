@@ -900,7 +900,7 @@ static std::string render_highlight_svg(
       "<g transform=\"translate(%d, %d)\">",
       width, height, neck_x, neck_y);
   svg_appendf(out,
-      "<path stroke=\"%s\" stroke-width=\"1.2\" stroke-linecap=\"round\" "
+      "<path stroke=\"%s\" stroke-width=\"0.7\" stroke-linecap=\"round\" "
       "d=\"%s\"/>",
       color, line.c_str());
   svg_appendf(out,
