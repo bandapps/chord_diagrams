@@ -1,8 +1,10 @@
 // ignore_for_file: invalid_use_of_internal_member
 
+import 'dart:io' show File;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart' show AudioEventType, AudioPlayer, BytesSource, PlayerState;
+import 'package:audioplayers/audioplayers.dart' show AudioEventType, AudioPlayer, BytesSource, DeviceFileSource, PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
@@ -706,6 +708,96 @@ void main() {
       }
     });
 
+    // Level in dB (full scale = 0) from [start] to [end], in seconds.
+    double level(Uint8List wav, double start, double end) {
+      final data = ByteData.sublistView(wav, 44);
+      final first = (start * 44100).round(), last = (end * 44100).round();
+      var sum = 0.0;
+      for (var i = first; i < last; i++) {
+        final value = data.getInt16(i * 2, Endian.little) / 32768;
+        sum += value * value;
+      }
+      return 10 * math.log(sum / (last - first) + 1e-12) / math.ln10;
+    }
+
+    // Without this, an error in the delay lines or filters of a sound would
+    // play the chord out of tune.
+    testWidgets('every guitar sound is in tune', (tester) async {
+      for (final sound in GuitarSound.values) {
+        for (final chord in ['E', 'Am', 'D', 'G']) {
+          final wav = ChordDiagrams.getAudio(chord, guitarSound: sound);
+          final data = ByteData.sublistView(wav, 44);
+          final note = ChordDiagrams.getMidiNotes(chord).first;
+          final period = 44100 / (440 * math.pow(2, (note - 69) / 12));
+
+          // Only the first string sounds before 0.35 s. Best match of the
+          // signal with itself eight periods later.
+          double match(int lag) {
+            var sum = 0.0;
+            for (var i = 3000; i < 15000 - lag; i++) {
+              sum += data.getInt16(i * 2, Endian.little) *
+                  data.getInt16((i + lag) * 2, Endian.little);
+            }
+            return sum / (12000 - lag);
+          }
+
+          final expected = (8 * period).round();
+          final lags = [for (var l = expected - 40; l <= expected + 40; l++) l];
+          final best = lags.reduce((a, b) => match(a) > match(b) ? a : b);
+          final cents = 1200 * math.log(8 * period / best) / math.ln2;
+          expect(cents.abs(), lessThan(5), reason: '$sound $chord');
+        }
+      }
+    });
+
+    // Without this, the crunch sound would get louder with every string, as if
+    // each one had its own amplifier.
+    testWidgets('crunch keeps its level as strings are added', (tester) async {
+      for (final chord in ['E', 'Am', 'G', 'Gmaj7']) {
+        final wav = ChordDiagrams.getAudio(chord,
+            guitarSound: GuitarSound.electricCrunch);
+        final count = ChordDiagrams.getMidiNotes(chord).length;
+        final levels = [
+          for (var i = 0; i < count; i++)
+            level(wav, i * 0.35 + 0.08, i * 0.35 + 0.34),
+        ];
+        expect(levels.reduce(math.max) - levels.reduce(math.min), lessThan(3),
+            reason: '$chord $levels');
+      }
+    });
+
+    // Without this, the electric sounds would be cut off while still loud.
+    testWidgets('electric sounds ring out and end silently', (tester) async {
+      for (final sound in [GuitarSound.electricClean, GuitarSound.electricCrunch]) {
+        for (final chord in ['E', 'Am', 'D']) {
+          final wav = ChordDiagrams.getAudio(chord, guitarSound: sound);
+          final seconds = (wav.length - 44) / 2 / 44100;
+          final lastString =
+              (ChordDiagrams.getMidiNotes(chord).length - 1) * 0.35;
+          expect(seconds, closeTo(lastString + 4, 0.01));
+          final loud = level(wav, lastString + 0.1, lastString + 0.4);
+          final reason = '$sound $chord';
+          expect(level(wav, lastString + 1.4, lastString + 1.6),
+              greaterThan(loud - 25), reason: reason);
+          expect(level(wav, seconds - 0.05, seconds), lessThan(loud - 50),
+              reason: reason);
+        }
+      }
+    });
+
+    // Without this, the ukulele would be played through a guitar amplifier.
+    testWidgets('guitarSound does not change the ukulele', (tester) async {
+      final standard =
+          ChordDiagrams.getAudio('C', instrument: Instrument.ukulele);
+      for (final sound in GuitarSound.values) {
+        expect(
+          ChordDiagrams.getAudio('C',
+              instrument: Instrument.ukulele, guitarSound: sound),
+          standard,
+        );
+      }
+    });
+
     Finder button(String label) => find.byWidgetPredicate(
           (w) => w is Semantics && w.properties.label == label,
         );
@@ -758,6 +850,8 @@ void main() {
       expect(length!.inMilliseconds, closeTo(3000, 60));
       await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
       ChordAudioPlayer.playback.removeListener(record);
+      // The button may be back a few milliseconds before the sound has ended.
+      await pumpUntil(tester, () => !isPlaying());
       await tester.pump();
 
       // Low E (0) is muted. null: before the start, after the last string and
@@ -825,6 +919,88 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pumpUntil(tester, () => !isPlaying());
       expect(isPlaying(), isFalse);
+    });
+
+    Widget electric(
+      String chord, {
+      GuitarSound sound = GuitarSound.electricCrunch,
+    }) =>
+        ChordDiagram(
+          chord: chord,
+          width: 200,
+          showPlayButton: true,
+          guitarSound: sound,
+        );
+
+    Future<void> ringOut(WidgetTester tester, String chord) async {
+      await tester.tap(button('Play $chord'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
+      await tester.pump();
+      expect(button('Play $chord'), findsOneWidget);
+      expect(isPlaying(), isTrue);
+    }
+
+    // Without this, comparing chords would mean waiting for the long end of an
+    // electric sound or tapping twice, or the old chord would ring on.
+    testWidgets('a tap cuts off a chord that is ringing out', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [electric('D'), electric('A')],
+          ),
+        ),
+      ));
+      await ringOut(tester, 'D');
+
+      // The same chord starts over, another one takes over.
+      for (final chord in ['D', 'A']) {
+        await tester.tap(button('Play $chord'));
+        await pumpUntil(tester, () => highlights(tester) == 1);
+        expect(button('Stop $chord'), findsOneWidget);
+        final position = await player.getCurrentPosition();
+        expect(position!.inMilliseconds, lessThan(1000));
+      }
+
+      await tester.tap(button('Stop A'));
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
+    });
+
+    // Without this, a chord would ring on after its diagram has disappeared.
+    testWidgets('removing a diagram stops its ringing chord', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      await tester.pumpWidget(Center(child: electric('D')));
+      await ringOut(tester, 'D');
+      await tester.pumpWidget(const SizedBox());
+      // Much less than the two seconds it would go on by itself.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(isPlaying(), isFalse);
+    });
+
+    // Without this, the audio cache would keep playing the previous sound.
+    testWidgets('the button plays the chosen sound', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      for (final sound in [...GuitarSound.values, GuitarSound.standard]) {
+        await tester.pumpWidget(Center(child: electric('E', sound: sound)));
+        await tester.pump();
+        // Changing the sound has stopped the previous one.
+        await tester.tap(button('Play E'));
+        await pumpUntil(tester, () => highlights(tester) == 1);
+        final source = player.source! as DeviceFileSource;
+        expect(
+          File(source.path).readAsBytesSync(),
+          ChordDiagrams.getAudio('E', guitarSound: sound),
+          reason: '$sound',
+        );
+      }
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
     });
 
     // Without this, a chord stopped while its audio is still loading would

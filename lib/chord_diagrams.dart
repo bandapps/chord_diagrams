@@ -13,4 +13,5 @@ library;
 export 'src/chord_diagrams_api.dart';
 export 'src/chord_diagrams_settings.dart';
 export 'src/chord_diagrams_widget.dart';
+export 'src/guitar_sound.dart';
 export 'src/instrument.dart';

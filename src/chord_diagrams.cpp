@@ -1110,7 +1110,7 @@ const char* chord_diagrams_get_midi_notes(
 
 int32_t chord_diagrams_render_wav(
     const char* chord_label, int32_t position, int32_t instrument,
-    int32_t interval_ms, uint8_t* buffer, int32_t capacity) {
+    int32_t sound, int32_t interval_ms, uint8_t* buffer, int32_t capacity) {
   const Instrument inst = clamp_instrument(instrument);
   Voicing voicing;
   if (!voicing_for(trim_ascii(chord_label), position, inst, voicing)) return 0;
@@ -1118,13 +1118,22 @@ int32_t chord_diagrams_render_wav(
   notes.erase(std::remove(notes.begin(), notes.end(), -1), notes.end());
   if (notes.empty()) return 0;
 
+  const chord_synth::Amp amp = inst == kUkulele ? chord_synth::Amp::kNone
+      : sound == 1 ? chord_synth::Amp::kClean
+      : sound == 2 ? chord_synth::Amp::kCrunch
+                   : chord_synth::Amp::kNone;
   const chord_synth::Voice& voice = inst == kUkulele
       ? chord_synth::ukulele_voice()
-      : chord_synth::guitar_voice();
+      : amp == chord_synth::Amp::kNone ? chord_synth::guitar_voice()
+                                       : chord_synth::electric_voice();
   const double interval = std::clamp<int32_t>(interval_ms, 0, 2000) / 1000.0;
   const int32_t size = chord_synth::wav_size(voice, notes.size(), interval);
   if (buffer != nullptr && capacity >= size) {
-    chord_synth::render_wav(notes, voice, interval, buffer);
+    if (amp == chord_synth::Amp::kNone) {
+      chord_synth::render_wav(notes, voice, interval, buffer);
+    } else {
+      chord_synth::render_electric_wav(notes, amp, interval, buffer);
+    }
   }
   return size;
 }

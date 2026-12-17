@@ -5,9 +5,10 @@ import 'package:flutter/foundation.dart';
 
 import 'chord_audio_source.dart';
 import 'chord_diagrams_api.dart';
+import 'guitar_sound.dart';
 import 'instrument.dart';
 
-/// What the shared player is doing right now.
+/// What the diagrams show of the current playback.
 @immutable
 class ChordPlayback {
   const ChordPlayback(this.owner, [this.stringIndex]);
@@ -37,10 +38,19 @@ class ChordAudioPlayer {
 
   static final _playback = ValueNotifier<ChordPlayback?>(null);
 
-  /// The current playback, or `null` when nothing plays.
+  /// The current playback, or `null` when nothing plays or the chord is only
+  /// ringing out.
   static ValueListenable<ChordPlayback?> get playback => _playback;
 
   static AudioPlayer? _player;
+
+  // How long the diagram counts as playing after its last string. Electric
+  // sounds ring longer, but the next tap should already start them again.
+  static const _showRinging = Duration(milliseconds: 1600);
+
+  /// Who started the sound. Unlike [playback] it stays set until the sound has
+  /// ended, so that a chord can still be stopped while it is ringing out.
+  static Object? _owner;
 
   /// Incremented by every [play] and [stop], so that outdated steps of an
   /// earlier request can tell they have been replaced.
@@ -86,6 +96,7 @@ class ChordAudioPlayer {
         if (_strings.isEmpty) return;
         _watchdog?.cancel();
         _strings = const [];
+        _owner = null;
         _playback.value = null;
       },
       onError: _onError,
@@ -96,7 +107,7 @@ class ChordAudioPlayer {
   // Errors of the platform player, e.g. when there is no audio device.
   // audioplayers has already logged them.
   static void _onError(Object error) {
-    final owner = _playback.value?.owner;
+    final owner = _owner;
     if (owner != null) stop(owner);
   }
 
@@ -106,6 +117,12 @@ class ChordAudioPlayer {
     // Players report "playing" about 0.2 s before the sound starts and stay at
     // zero until then. The first string must not light up ahead of its sound.
     if (position <= Duration.zero) return;
+    final end =
+        ChordDiagrams.stringInterval * (_strings.length - 1) + _showRinging;
+    if (position >= end) {
+      _playback.value = null;
+      return;
+    }
     final step =
         position.inMilliseconds ~/ ChordDiagrams.stringInterval.inMilliseconds;
     _playback.value = ChordPlayback(
@@ -142,11 +159,13 @@ class ChordAudioPlayer {
     String chord, {
     required int position,
     required Instrument instrument,
+    required GuitarSound guitarSound,
     required Object owner,
   }) {
     final request = ++_request;
     _watchdog?.cancel();
     _strings = const [];
+    _owner = owner;
     _playback.value = ChordPlayback(owner);
 
     return _enqueue(() async {
@@ -154,11 +173,12 @@ class ChordAudioPlayer {
       var started = false;
       try {
         final source = await chordAudioSource(
-          '${instrument.index}:${chord.trim()}:$position',
+          '${instrument.index}:${guitarSound.index}:${chord.trim()}:$position',
           () => ChordDiagrams.getAudio(
             chord,
             position: position,
             instrument: instrument,
+            guitarSound: guitarSound,
           ),
         );
         if (source == null) return;
@@ -181,6 +201,7 @@ class ChordAudioPlayer {
             );
             _watch(owner);
           } else {
+            _owner = null;
             _playback.value = null;
           }
         }
@@ -190,10 +211,11 @@ class ChordAudioPlayer {
 
   /// Stops the playback if [owner] started it.
   static Future<void> stop(Object owner) {
-    if (!identical(_playback.value?.owner, owner)) return Future<void>.value();
+    if (!identical(_owner, owner)) return Future<void>.value();
     ++_request;
     _watchdog?.cancel();
     _strings = const [];
+    _owner = null;
     _playback.value = null;
     return _enqueue(() => player.stop());
   }

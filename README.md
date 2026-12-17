@@ -12,7 +12,8 @@ play button to hear it.
 - Ready-to-use `ChordDiagram` widget with built-in SVG renderer.
 - Vertical and horizontal layouts, usable side by side.
 - Optional play button: plays the chord string by string and highlights the
-  playing string.
+  playing string. Guitar chords also sound like an electric guitar, clean or
+  crunch.
 - Query available notes and suffixes for chord pickers.
 - All platforms: Android, iOS, macOS, Windows, Linux, and Web.
 
@@ -42,7 +43,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  chord_diagrams: ^0.9.0
+  chord_diagrams: ^0.10.0
 ```
 
 Then install dependencies:
@@ -112,6 +113,16 @@ Tapping the button again stops the sound, and only one diagram plays at a time.
 ChordDiagram(chord: 'E', width: 300, showPlayButton: true)
 ```
 
+For the guitar you can choose between three sounds:
+
+```dart
+ChordDiagram(
+  chord: 'E',
+  showPlayButton: true,
+  guitarSound: GuitarSound.electricCrunch, // standard, electricClean
+)
+```
+
 The colors of the button and the highlight can be changed, see
 [Styling](#styling).
 
@@ -122,7 +133,8 @@ ChordDiagrams.getMidiNotes('E'); // [40, 47, 52, 56, 59, 64]
 ChordDiagrams.getAudio('E');     // WAV file as Uint8List
 ```
 
-Both take `position` and `instrument`, like `ChordDiagram`.
+Both take `position` and `instrument`, like `ChordDiagram`, and `getAudio`
+also takes `guitarSound`.
 
 Playback uses [audioplayers](https://pub.dev/packages/audioplayers). On Linux
 it needs the GStreamer development packages to build, even if the play button

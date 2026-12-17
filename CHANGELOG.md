@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- Added: `guitarSound` on `ChordDiagram` and `ChordDiagrams.getAudio()` to play
+  guitar chords with an electric guitar sound: `GuitarSound.electricClean` or
+  `GuitarSound.electricCrunch`. The default sound is unchanged.
+
 ## 0.9.0
 
 - Added: play button via `showPlayButton: true` on `ChordDiagram`. It plays

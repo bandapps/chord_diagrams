@@ -61,13 +61,16 @@ CHORD_DIAGRAMS_EXPORT const char* chord_diagrams_get_midi_notes(
     int32_t instrument);
 
 // Renders the voicing as a 16-bit mono WAV file into `buffer`, one string
-// after another, `interval_ms` apart. Returns the size in bytes, or 0 for unknown chords. Nothing is written if
-// `buffer` is null or `capacity` is too small, so call it twice: once for the
-// size, once with a buffer.
+// after another, `interval_ms` apart. `sound`: 0 = standard, 1 = electric
+// clean, 2 = electric crunch; ignored for the ukulele. Returns the size in
+// bytes, or 0 for unknown chords. Nothing is written if `buffer` is null or
+// `capacity` is too small, so call it twice: once for the size, once with a
+// buffer.
 CHORD_DIAGRAMS_EXPORT int32_t chord_diagrams_render_wav(
     const char* chord_label,
     int32_t position,
     int32_t instrument,
+    int32_t sound,
     int32_t interval_ms,
     uint8_t* buffer,
     int32_t capacity);
