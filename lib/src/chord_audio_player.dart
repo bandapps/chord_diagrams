@@ -173,13 +173,10 @@ class ChordAudioPlayer {
       var started = false;
       try {
         final source = await chordAudioSource(
-          '${instrument.index}:${guitarSound.index}:${chord.trim()}:$position',
-          () => ChordDiagrams.getAudio(
-            chord,
-            position: position,
-            instrument: instrument,
-            guitarSound: guitarSound,
-          ),
+          chord.trim(),
+          position: position,
+          instrument: instrument,
+          guitarSound: guitarSound,
         );
         if (source == null) return;
         await _enableMixing();

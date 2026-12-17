@@ -37,6 +37,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/chord_audio_worker.js
     - assets/chord_diagrams.js
     - assets/chord_diagrams.wasm
     - assets/fonts/NotoSans-OFL.txt
