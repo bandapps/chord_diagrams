@@ -30,18 +30,18 @@ struct Voice {
   double damping;         // treble loss per pass, 0..0.5
   double softness;        // low-pass on the pluck, 0 = hard pick
   double pluck_position;  // fraction of the string length
-  double ring_seconds;    // how long the last string rings
+  double ring_seconds;    // rest after the last string, until barely audible
   std::vector<Resonance> body;
 };
 
 inline const Voice& guitar_voice() {
-  static const Voice voice{3.2, 0.45, 0.75, 0.22, 3.75,
+  static const Voice voice{3.2, 0.45, 0.75, 0.22, 1.6,
       {{105, 4, 0.6}, {210, 4, 0.8}, {420, 5, 0.4}}};
   return voice;
 }
 
 inline const Voice& ukulele_voice() {
-  static const Voice voice{1.4, 0.40, 0.60, 0.25, 2.45,
+  static const Voice voice{1.4, 0.40, 0.60, 0.25, 0.9,
       {{300, 4, 0.9}, {560, 5, 0.5}}};
   return voice;
 }

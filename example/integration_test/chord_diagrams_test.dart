@@ -625,6 +625,32 @@ void main() {
       expect(ChordDiagrams.getAudio('E', position: 99), isEmpty);
     });
 
+    // Without this, the stop button would stay on screen long after the chord
+    // has become inaudible.
+    testWidgets('audio ends soon after the chord has faded', (tester) async {
+      const window = 2205; // 50 ms
+      for (final instrument in Instrument.values) {
+        for (final chord in ['C', 'E', 'G', 'Am']) {
+          final wav = ChordDiagrams.getAudio(chord, instrument: instrument);
+          final data = ByteData.sublistView(wav, 44);
+          final energy = <double>[];
+          for (var i = 0; i + window * 2 <= data.lengthInBytes; i += window * 2) {
+            var sum = 0.0;
+            for (var j = i; j < i + window * 2; j += 2) {
+              final value = data.getInt16(j, Endian.little);
+              sum += value * value;
+            }
+            energy.add(sum);
+          }
+          final loudest = energy.reduce((a, b) => a > b ? a : b);
+          // 30 dB below the loudest part.
+          final audible = energy.lastIndexWhere((e) => e > loudest / 1000) + 1;
+          expect((energy.length - audible) * 0.05, lessThan(0.7),
+              reason: '$instrument $chord');
+        }
+      }
+    });
+
     Finder button(String label) => find.byWidgetPredicate(
           (w) => w is Semantics && w.properties.label == label,
         );
@@ -673,8 +699,8 @@ void main() {
       await pumpUntil(tester, () => strings.contains(3));
       expect(highlights(tester), 1);
       final length = await ChordAudioPlayer.player.getDuration();
-      // Five sounding strings: 4 intervals plus 3.75 s of ringing.
-      expect(length!.inMilliseconds, closeTo(5150, 60));
+      // Five sounding strings: 4 intervals plus 1.6 s of ringing.
+      expect(length!.inMilliseconds, closeTo(3000, 60));
       await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
       ChordAudioPlayer.playback.removeListener(record);
       await tester.pump();

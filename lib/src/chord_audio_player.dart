@@ -69,6 +69,9 @@ class ChordAudioPlayer {
   static void _onPosition(Duration position) {
     final current = _playback.value;
     if (current == null || _strings.isEmpty) return;
+    // Players report "playing" about 0.2 s before the sound starts and stay at
+    // zero until then. The first string must not light up ahead of its sound.
+    if (position <= Duration.zero) return;
     final step =
         position.inMilliseconds ~/ ChordDiagrams.stringInterval.inMilliseconds;
     _playback.value = ChordPlayback(
