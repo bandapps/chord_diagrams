@@ -176,10 +176,12 @@ ChordDiagramsSettings.setFretNumberColor('#444444');
 ChordDiagramsSettings.setTuningColor('#444444');
 ChordDiagramsSettings.setTitleColor('#444444');
 
-// Play button and playing string (showPlayButton: true)
+// Play button (showPlayButton: true)
 ChordDiagramsSettings.setPlayButtonColor('#444444');
 ChordDiagramsSettings.setPlayButtonIconColor('#FFFFFF');
-ChordDiagramsSettings.setHighlightColor('#FF8800');
+
+// String that is currently playing
+ChordDiagramsSettings.setStringHighlightColor('#FF8800');
 
 ChordDiagramsSettings.setHideTitle(true);
 ChordDiagramsSettings.setHideTuning(true);

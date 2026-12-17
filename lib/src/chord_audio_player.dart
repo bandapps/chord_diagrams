@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
@@ -51,6 +53,27 @@ class ChordAudioPlayer {
   /// Strings in playing order, empty until the audio has really started.
   static List<int> _strings = const [];
 
+  static Timer? _watchdog;
+
+  static bool _mixingEnabled = false;
+
+  // By default audioplayers requests the audio focus: a chord would stop the
+  // user's music and be paused without notice when another app plays a sound.
+  //
+  // Android only. On iOS the setting applies to the whole app and could break
+  // its own audio, e.g. a running recording, so it is left to the app.
+  static Future<void> _enableMixing() async {
+    if (_mixingEnabled ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await player.setAudioContext(
+      AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build(),
+    );
+    _mixingEnabled = true;
+  }
+
   /// The shared player, created on first use.
   @visibleForTesting
   static AudioPlayer get player => _player ??= _createPlayer();
@@ -61,6 +84,7 @@ class ChordAudioPlayer {
     player.onPlayerComplete.listen(
       (_) {
         if (_strings.isEmpty) return;
+        _watchdog?.cancel();
         _strings = const [];
         _playback.value = null;
       },
@@ -90,6 +114,30 @@ class ChordAudioPlayer {
     );
   }
 
+  // Safety net: the system can still pause the sound without any event, e.g.
+  // on iOS when a call comes in. Asks the player directly instead of using
+  // onPositionChanged, which also stands still while the app draws no frames.
+  static void _watch(Object owner) {
+    Duration? last;
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      Duration? position;
+      try {
+        position = await player.getCurrentPosition();
+      } on Exception catch (error, stackTrace) {
+        // Counts as standing still.
+        AudioLogger.error(error, stackTrace);
+        position = last;
+      }
+      if (!timer.isActive) return;
+      if (position == last) {
+        await stop(owner);
+      } else {
+        last = position;
+      }
+    });
+  }
+
   static Future<void> play(
     String chord, {
     required int position,
@@ -97,6 +145,7 @@ class ChordAudioPlayer {
     required Object owner,
   }) {
     final request = ++_request;
+    _watchdog?.cancel();
     _strings = const [];
     _playback.value = ChordPlayback(owner);
 
@@ -113,6 +162,7 @@ class ChordAudioPlayer {
           ),
         );
         if (source == null) return;
+        await _enableMixing();
         await player.stop();
         if (request != _request) return;
         // Not play(): it loads and starts in one go, so a stop that arrives
@@ -129,6 +179,7 @@ class ChordAudioPlayer {
               position: position,
               instrument: instrument,
             );
+            _watch(owner);
           } else {
             _playback.value = null;
           }
@@ -141,6 +192,7 @@ class ChordAudioPlayer {
   static Future<void> stop(Object owner) {
     if (!identical(_playback.value?.owner, owner)) return Future<void>.value();
     ++_request;
+    _watchdog?.cancel();
     _strings = const [];
     _playback.value = null;
     return _enqueue(() => player.stop());

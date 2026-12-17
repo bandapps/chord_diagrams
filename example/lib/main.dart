@@ -6,7 +6,7 @@ void main() async {
   await ChordDiagrams.ensureInitialized();
   ChordDiagramsSettings.setPlayButtonColor('#D8A84F');
   ChordDiagramsSettings.setPlayButtonIconColor('#101820');
-  ChordDiagramsSettings.setHighlightColor('#2A9D8F');
+  ChordDiagramsSettings.setStringHighlightColor('#2A9D8F');
   runApp(const ChordDiagramsExampleApp());
 }
 
@@ -234,6 +234,8 @@ class _DemoHomeState extends State<DemoHome> {
             if (_showAllPositions)
               Expanded(
                 child: GridView.builder(
+                  // Keeps the scrollbar off the diagrams.
+                  padding: const EdgeInsets.only(right: 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 160,
                     childAspectRatio: 0.8,
@@ -249,6 +251,8 @@ class _DemoHomeState extends State<DemoHome> {
             else if (_showAllChords)
               Expanded(
                 child: GridView.builder(
+                  // Keeps the scrollbar off the diagrams.
+                  padding: const EdgeInsets.only(right: 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 160,
                     childAspectRatio: 0.8,

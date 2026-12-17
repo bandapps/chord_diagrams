@@ -2,12 +2,15 @@
 
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart' show AudioEventType, PlayerState;
+import 'package:audioplayers/audioplayers.dart' show AudioEventType, AudioPlayer, BytesSource, PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
+// ignore: implementation_imports
+import 'package:chord_diagrams/src/chord_svg_painter.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/services.dart' show StandardMethodCodec;
+import 'package:flutter/services.dart' show MethodChannel, StandardMethodCodec;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -577,6 +580,57 @@ void main() {
     });
   });
 
+  // Without this, colors with transparency would be drawn in a different color
+  // (alpha read as red) or opaque.
+  group('transparent colors', () {
+    testWidgets('follow CSS order in diagram and button', (tester) async {
+      // Pixels of half-transparent red on the white background.
+      Future<int> pinkPixels() async {
+        final key = GlobalKey();
+        await tester.pumpWidget(Center(
+          child: RepaintBoundary(
+            key: key,
+            child: const ChordDiagram(
+              chord: 'E',
+              width: 200,
+              showPlayButton: true,
+            ),
+          ),
+        ));
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final data = (await image.toByteData())!;
+        image.dispose();
+        var pixels = 0;
+        for (var i = 0; i < data.lengthInBytes; i += 4) {
+          if (data.getUint8(i) > 250 &&
+              (data.getUint8(i + 1) - 127).abs() < 12 &&
+              (data.getUint8(i + 2) - 127).abs() < 12) {
+            pixels++;
+          }
+        }
+        return pixels;
+      }
+
+      for (final color in ['#FF000080', '#F008']) {
+        ChordDiagramsSettings.setPlayButtonColor(color);
+        final onButton = await pinkPixels();
+        expect(onButton, greaterThan(500), reason: 'button $color');
+
+        ChordDiagramsSettings.setDotColor(color);
+        expect(await pinkPixels(), greaterThan(onButton + 500),
+            reason: 'dots $color');
+        ChordDiagramsSettings.reset();
+      }
+
+      for (final color in ['#12345', '#1234567']) {
+        expect(() => ChordDiagramsSettings.setDotColor(color),
+            throwsArgumentError);
+      }
+    });
+  });
+
   group('audio', () {
     // Without this, a wrong open-string pitch or fret offset would play a
     // different chord than the one drawn.
@@ -805,6 +859,54 @@ void main() {
       expect(button('Play F'), findsOneWidget);
     });
 
+    // Without this, turning a diagram while it plays could stop the sound or
+    // leave the highlight in the old layout, beside the strings.
+    testWidgets('highlight follows when the layout is switched', (tester) async {
+      await ChordAudioPlayer.player.setVolume(0);
+      Widget turned(bool horizontal) => Center(
+            child: ChordDiagram(
+              chord: 'E',
+              width: 200,
+              horizontal: horizontal,
+              showPlayButton: true,
+            ),
+          );
+      await tester.pumpWidget(turned(false));
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+
+      for (final horizontal in [true, false]) {
+        await tester.pumpWidget(turned(horizontal));
+        expect(isPlaying(), isTrue);
+        expect(button('Stop E'), findsOneWidget);
+
+        final string = ChordAudioPlayer.playback.value!.stringIndex!;
+        final paint = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .singleWhere((w) => w.foregroundPainter != null);
+        final expected = ChordSvgPainter(ChordDiagrams.getHighlightSvg(
+          'E',
+          position: 0,
+          instrument: Instrument.guitar,
+          horizontal: horizontal,
+          stringIndex: string,
+        ));
+        // shouldRepaint compares the drawing.
+        expect(expected.shouldRepaint(paint.foregroundPainter! as ChordSvgPainter),
+            isFalse);
+
+        // The highlight keeps moving after the switch.
+        await pumpUntil(
+          tester,
+          () => ChordAudioPlayer.playback.value?.stringIndex == string + 1,
+        );
+        expect(ChordAudioPlayer.playback.value?.stringIndex, string + 1);
+      }
+
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+    });
+
     // Without this, a device that cannot play (e.g. a PC without a sound card)
     // would raise an unhandled error in the app and leave the stop button on.
     testWidgets('a playback error resets the button', (tester) async {
@@ -848,6 +950,65 @@ void main() {
       expect(isPlaying(), isTrue);
       await tester.tap(button('Stop A'));
       await pumpUntil(tester, () => !isPlaying());
+    });
+
+    // Without this, a chord would go silent when another sound takes the audio
+    // focus, and playing a chord would stop the user's music for good.
+    testWidgets('chords mix with other sounds on Android', (tester) async {
+      final other = AudioPlayer();
+      addTearDown(other.dispose);
+      await other.setVolume(0);
+      await ChordAudioPlayer.player.setVolume(0);
+      final music = ChordDiagrams.getAudio('G');
+
+      Future<bool> advances(AudioPlayer player) async {
+        final before = await player.getCurrentPosition();
+        await tester.pump(const Duration(milliseconds: 400));
+        return await player.getCurrentPosition() != before;
+      }
+
+      await tester.pumpWidget(Center(child: diagram('E')));
+
+      // The other sound starts during the chord.
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      await other.play(BytesSource(music, mimeType: 'audio/wav'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await advances(ChordAudioPlayer.player), isTrue);
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+
+      // The chord starts during the other sound.
+      await other.play(BytesSource(music, mimeType: 'audio/wav'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(button('Play E'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+      expect(await advances(other), isTrue);
+      await tester.tap(button('Stop E'));
+      await pumpUntil(tester, () => !isPlaying());
+      // Still playing here, its position updates would outlive the test.
+      await other.stop();
+    }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+    // Without this, a sound paused by the system (another app takes over, a
+    // call comes in) would leave the stop button and the highlight on forever.
+    testWidgets('a silently paused sound resets the button', (tester) async {
+      final player = ChordAudioPlayer.player;
+      await player.setVolume(0);
+      await tester.pumpWidget(Center(child: diagram('D')));
+      await tester.tap(button('Play D'));
+      await pumpUntil(tester, () => highlights(tester) == 1);
+
+      // Pauses the platform player only, as the system does: no event follows.
+      await const MethodChannel('xyz.luan/audioplayers')
+          .invokeMethod<void>('pause', {'playerId': player.playerId});
+      expect(isPlaying(), isTrue);
+      await pumpUntil(tester, () => ChordAudioPlayer.playback.value == null);
+      await tester.pump();
+      expect(button('Play D'), findsOneWidget);
+      expect(highlights(tester), 0);
+      await pumpUntil(tester, () => !isPlaying());
+      expect(isPlaying(), isFalse);
     });
 
     // Without this, a layout change in the diagram renderers would leave the
@@ -952,7 +1113,7 @@ void main() {
 
       ChordDiagramsSettings.setPlayButtonColor('#FF0000');
       ChordDiagramsSettings.setPlayButtonIconColor('#00FF00');
-      ChordDiagramsSettings.setHighlightColor('#0000FF');
+      ChordDiagramsSettings.setStringHighlightColor('#0000FF');
       final key = GlobalKey();
       await tester.pumpWidget(
         Center(child: RepaintBoundary(key: key, child: diagram('E'))),

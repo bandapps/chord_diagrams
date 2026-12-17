@@ -6,16 +6,16 @@
   the chord string by string and highlights the playing string. The sound is
   synthesized natively.
 - Added: `ChordDiagramsSettings.setPlayButtonColor()`,
-  `setPlayButtonIconColor()` and `setHighlightColor()` to style the button and
-  the playing string.
+  `setPlayButtonIconColor()` and `setStringHighlightColor()` to style the
+  button and the playing string.
 - Added: `ChordDiagrams.getMidiNotes()` and `ChordDiagrams.getAudio()` to use
   the notes or the sound with your own player.
 - Fixed: `ChordDiagramsSettings.reset()` did not update diagrams that had
   already been rendered.
-- Fixed: the licenses of chords-db and Noto Sans were missing on the license
-  page of apps.
-- Changed: new dependency `audioplayers`. It raises the minimum iOS version
-  to 13.0, and Linux builds now need the GStreamer development packages.
+- Fixed: colors with transparency (`#RRGGBBAA`, `#RGBA`) were drawn in the
+  wrong color. Alpha comes last, as in CSS.
+- Changed: the minimum iOS version is now 13.0, and Linux builds need the
+  GStreamer development packages.
 
 ## 0.8.1
 

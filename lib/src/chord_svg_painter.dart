@@ -122,7 +122,7 @@ class ChordSvgPainter extends CustomPainter {
     final h = _d(a['height']);
     final fill = a['fill'];
     if (fill == null) return;
-    final paint = Paint()..color = parseColor(fill).withValues(alpha: _opacity(a));
+    final paint = Paint()..color = _paintColor(fill, _opacity(a));
     // Convert rect to path
     final path = Path()..addRect(Rect.fromLTWH(x, y, w, h));
     _commands.add(_TransformedPathCmd(path, paint, transform));
@@ -140,7 +140,7 @@ class ChordSvgPainter extends CustomPainter {
     final fill = a['fill'];
     if (fill != null && fill != 'transparent') {
       final path = Path()..addOval(oval);
-      final paint = Paint()..color = parseColor(fill).withValues(alpha: _opacity(a));
+      final paint = Paint()..color = _paintColor(fill, _opacity(a));
       _commands.add(_TransformedPathCmd(path, paint, transform));
     }
     final stroke = a['stroke'];
@@ -148,7 +148,7 @@ class ChordSvgPainter extends CustomPainter {
     if (stroke != null && sw > 0) {
       final path = Path()..addOval(oval);
       final paint = Paint()
-        ..color = parseColor(stroke).withValues(alpha: _opacity(a, 'stroke-opacity'))
+        ..color = _paintColor(stroke, _opacity(a, 'stroke-opacity'))
         ..style = PaintingStyle.stroke
         ..strokeWidth = sw;
       _commands.add(_TransformedPathCmd(path, paint, transform));
@@ -171,14 +171,14 @@ class ChordSvgPainter extends CustomPainter {
     final hasFill = a.containsKey('fill') && a['fill'] != 'none';
 
     if (hasFill) {
-      final paint = Paint()..color = parseColor(a['fill']!).withValues(alpha: _opacity(a));
+      final paint = Paint()..color = _paintColor(a['fill']!, _opacity(a));
       _commands.add(_TransformedPathCmd(path, paint, pathTransform));
     }
 
     if (hasStroke) {
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..color = parseColor(a['stroke']!).withValues(alpha: _opacity(a, 'stroke-opacity'))
+        ..color = _paintColor(a['stroke']!, _opacity(a, 'stroke-opacity'))
         ..strokeWidth = _d(a['stroke-width'], 1.0);
       switch (a['stroke-linecap']) {
         case 'round': paint.strokeCap = StrokeCap.round;
@@ -210,7 +210,7 @@ class ChordSvgPainter extends CustomPainter {
     );
     final builder = ui.ParagraphBuilder(style)
       ..pushStyle(ui.TextStyle(
-        color: parseColor(fill).withValues(alpha: _opacity(a)),
+        color: _paintColor(fill, _opacity(a)),
         fontSize: fontSize,
         fontFamily: _diagramFontFamily,
       ))
@@ -463,10 +463,16 @@ class ChordSvgPainter extends CustomPainter {
   static Color parseColor(String hex) {
     if (hex == 'transparent') return const Color(0x00000000);
     hex = hex.replaceFirst('#', '');
-    if (hex.length == 3) {
-      hex = '${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}';
+    // Short forms: #RGB and #RGBA.
+    if (hex.length == 3 || hex.length == 4) {
+      hex = hex.split('').map((digit) => '$digit$digit').join();
     }
-    if (hex.length == 6) hex = 'FF$hex';
+    // CSS puts alpha last (#RRGGBBAA), Color expects it first.
+    if (hex.length == 6) {
+      hex = 'FF$hex';
+    } else if (hex.length == 8) {
+      hex = hex.substring(6) + hex.substring(0, 6);
+    }
     final value = int.tryParse(hex, radix: 16);
     if (value == null) return const Color(0xFF000000);
     return Color(value);
@@ -474,6 +480,12 @@ class ChordSvgPainter extends CustomPainter {
 
   static double _d(String? s, [double fallback = 0]) =>
       s == null ? fallback : (double.tryParse(s) ?? fallback);
+
+  // Combines the color's own transparency with the SVG opacity.
+  static Color _paintColor(String hex, double opacity) {
+    final color = parseColor(hex);
+    return color.withValues(alpha: color.a * opacity);
+  }
 
   static double _opacity(Map<String, String> attrs, [String key = 'fill-opacity']) {
     final opacity = _d(attrs['opacity'], 1.0);
