@@ -234,6 +234,8 @@ class _DemoHomeState extends State<DemoHome> {
             if (_showAllPositions)
               Expanded(
                 child: GridView.builder(
+                  // Keeps the scrollbar off the diagrams.
+                  padding: const EdgeInsets.only(right: 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 160,
                     childAspectRatio: 0.8,
@@ -249,6 +251,8 @@ class _DemoHomeState extends State<DemoHome> {
             else if (_showAllChords)
               Expanded(
                 child: GridView.builder(
+                  // Keeps the scrollbar off the diagrams.
+                  padding: const EdgeInsets.only(right: 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 160,
                     childAspectRatio: 0.8,
