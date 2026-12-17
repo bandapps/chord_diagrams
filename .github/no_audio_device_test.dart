@@ -18,9 +18,12 @@ void main() {
 
     for (var tap = 0; tap < 2; tap++) {
       final errors = <Object>[];
-      final subscription = ChordAudioPlayer.player.eventStream
-          .listen((_) {}, onError: errors.add);
       final clock = Stopwatch()..start();
+      final subscription =
+          ChordAudioPlayer.player.eventStream.listen((_) {}, onError: (Object e) {
+        debugPrint('ERROR after ${clock.elapsedMilliseconds} ms');
+        errors.add(e);
+      });
       await tester.tap(button('Play E'));
       await tester.pump();
       expect(button('Stop E'), findsOneWidget);

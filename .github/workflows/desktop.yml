@@ -60,7 +60,17 @@ jobs:
       - name: Play without an audio device
         if: matrix.device == 'windows'
         run: |
+          # Timing comparison with 0.9.0, in turns on the same machine.
+          git fetch --quiet --depth 1 origin tag v0.9.0
+          git worktree add --quiet ../old v0.9.0
           cp .github/no_audio_device_test.dart example/integration_test/
+          cp .github/no_audio_device_test.dart ../old/example/integration_test/
+          for i in 1 2 3 4; do
+            for dir in ../old .; do
+              echo "== $dir run $i"
+              (cd $dir/example && flutter test integration_test/no_audio_device_test.dart -d windows 2>&1 | grep -E "ERROR after|RESET after|passed|failed" | cut -c1-60) || true
+            done
+          done
           cd example
           flutter test integration_test/no_audio_device_test.dart -d windows
           rm integration_test/no_audio_device_test.dart
