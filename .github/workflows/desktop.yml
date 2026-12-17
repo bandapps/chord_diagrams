@@ -56,6 +56,15 @@ jobs:
           pactl load-module module-null-sink sink_name=test
           pactl set-default-sink test
 
+      # Real check of the error path, before the virtual sound card exists.
+      - name: Play without an audio device
+        if: matrix.device == 'windows'
+        run: |
+          cp .github/no_audio_device_test.dart example/integration_test/
+          cd example
+          flutter test integration_test/no_audio_device_test.dart -d windows
+          rm integration_test/no_audio_device_test.dart
+
       # Windows cannot play anything without an audio device.
       - name: Install a virtual sound card
         if: matrix.device == 'windows'
