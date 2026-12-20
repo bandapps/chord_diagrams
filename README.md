@@ -136,7 +136,8 @@ ChordDiagrams.getAudio('E');     // WAV file as Uint8List
 Both take `position` and `instrument`, like `ChordDiagram`, and `getAudio`
 also takes `guitarSound`.
 
-Playback uses [audioplayers](https://pub.dev/packages/audioplayers). On Linux
+Except on the web, playback uses
+[audioplayers](https://pub.dev/packages/audioplayers). On Linux
 it needs the GStreamer development packages to build, even if the play button
 is not used:
 

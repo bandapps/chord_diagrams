@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import 'audio_player.dart';
 import 'chord_audio_source.dart';
 import 'chord_diagrams_api.dart';
 import 'guitar_sound.dart';
@@ -67,20 +67,9 @@ class ChordAudioPlayer {
 
   static bool _mixingEnabled = false;
 
-  // By default audioplayers requests the audio focus: a chord would stop the
-  // user's music and be paused without notice when another app plays a sound.
-  //
-  // Android only. On iOS the setting applies to the whole app and could break
-  // its own audio, e.g. a running recording, so it is left to the app.
   static Future<void> _enableMixing() async {
-    if (_mixingEnabled ||
-        kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-    await player.setAudioContext(
-      AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build(),
-    );
+    if (_mixingEnabled) return;
+    await enableMixing(player);
     _mixingEnabled = true;
   }
 
@@ -140,7 +129,7 @@ class ChordAudioPlayer {
         position = await player.getCurrentPosition();
       } on Exception catch (error, stackTrace) {
         // Counts as standing still.
-        AudioLogger.error(error, stackTrace);
+        logAudioError(error, stackTrace);
         position = last;
       }
       if (!timer.isActive) return;
@@ -221,7 +210,7 @@ class ChordAudioPlayer {
       } on Exception catch (error, stackTrace) {
         // Playback can fail on any device. A tap on the play button has no
         // caller that could handle it, so it is logged instead of thrown.
-        AudioLogger.error(error, stackTrace);
+        logAudioError(error, stackTrace);
       }
     });
     // The caller gets the error; the next command must still run.

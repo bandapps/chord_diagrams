@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
 
-import 'package:audioplayers/audioplayers.dart';
-
 import 'chord_diagrams_api.dart';
 import 'guitar_sound.dart';
 import 'instrument.dart';
@@ -13,10 +11,10 @@ const _cacheSize = 20;
 /// Addresses of the rendered chords, the one played last at the end.
 final _urls = <String, String>{};
 
-/// Returns a playable source for a voicing, or `null` for unknown chords.
+/// Returns the address of a voicing's sound, or `null` for unknown chords.
 ///
 /// The audio is rendered in a web worker, so the page does not freeze.
-Future<Source?> chordAudioSource(
+Future<String?> chordAudioSource(
   String chord, {
   required int position,
   required Instrument instrument,
@@ -27,15 +25,13 @@ Future<Source?> chordAudioSource(
   if (url == null) {
     final wav = await _render(chord, position, instrument, guitarSound);
     if (wav == null) return null;
-    // Not BytesSource: audioplayers would turn the bytes into a base64 address
-    // on the main thread for every playback.
     url = _createObjectUrl(wav);
   }
   _urls[key] = url;
   if (_urls.length > _cacheSize) {
     _revokeObjectUrl(_urls.remove(_urls.keys.first)!);
   }
-  return UrlSource(url, mimeType: 'audio/wav');
+  return url;
 }
 
 Future<_Blob?> _render(

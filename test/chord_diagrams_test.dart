@@ -218,8 +218,9 @@ Pointer<Utf8> Function(Pointer<Utf8>, int)? _getSuffixes;
 String? _skipIfNoDylib() {
   if (!Platform.isMacOS) return 'FFI tests only run on macOS with local build';
   final dylib = File('build/libchord_diagrams.dylib');
-  if (!dylib.existsSync())
+  if (!dylib.existsSync()) {
     return 'build/libchord_diagrams.dylib not found — run: cmake -S src -B build && cmake --build build';
+  }
   return null;
 }
 
