@@ -19,9 +19,9 @@ Future<DynamicLibrary> loadChordDiagramsLibrary() async {
 
     final executableDir = File(Platform.resolvedExecutable).parent.path;
     String bundleCandidate(String relativePath) {
-      return Uri.directory('$executableDir/')
-          .resolve(relativePath)
-          .toFilePath(windows: false);
+      return Uri.directory(
+        '$executableDir/',
+      ).resolve(relativePath).toFilePath(windows: false);
     }
 
     final candidates = <String>[
@@ -29,20 +29,27 @@ Future<DynamicLibrary> loadChordDiagramsLibrary() async {
       'build/libchord_diagrams.dylib',
       'chord_diagrams.framework/chord_diagrams',
       bundleCandidate(
-          'Contents/Frameworks/chord_diagrams.framework/chord_diagrams'),
+        'Contents/Frameworks/chord_diagrams.framework/chord_diagrams',
+      ),
       bundleCandidate('../Frameworks/chord_diagrams.framework/chord_diagrams'),
       bundleCandidate(
-          '../../../chord_diagrams/chord_diagrams.framework/chord_diagrams'),
+        '../../../chord_diagrams/chord_diagrams.framework/chord_diagrams',
+      ),
       bundleCandidate(
-          '../../../chord_diagrams/chord_diagrams.framework/Versions/A/chord_diagrams'),
+        '../../../chord_diagrams/chord_diagrams.framework/Versions/A/chord_diagrams',
+      ),
       bundleCandidate(
-          '../../../PackageFrameworks/chord_diagrams.framework/chord_diagrams'),
+        '../../../PackageFrameworks/chord_diagrams.framework/chord_diagrams',
+      ),
       bundleCandidate(
-          '../../../PackageFrameworks/chord_diagrams.framework/Versions/A/chord_diagrams'),
+        '../../../PackageFrameworks/chord_diagrams.framework/Versions/A/chord_diagrams',
+      ),
       bundleCandidate(
-          '../../../FlutterMacOS/PackageFrameworks/chord_diagrams.framework/chord_diagrams'),
+        '../../../FlutterMacOS/PackageFrameworks/chord_diagrams.framework/chord_diagrams',
+      ),
       bundleCandidate(
-          '../../../FlutterMacOS/PackageFrameworks/chord_diagrams.framework/Versions/A/chord_diagrams'),
+        '../../../FlutterMacOS/PackageFrameworks/chord_diagrams.framework/Versions/A/chord_diagrams',
+      ),
     ];
 
     Object? lastError;

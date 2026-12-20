@@ -29,7 +29,10 @@ class ChordSvgPainter extends CustomPainter {
     if (_commands.isEmpty) return;
 
     // xMinYMin meet: scale uniformly, align top-left
-    final scale = math.min(size.width / _viewBoxWidth, size.height / _viewBoxHeight);
+    final scale = math.min(
+      size.width / _viewBoxWidth,
+      size.height / _viewBoxHeight,
+    );
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.scale(scale, scale);
@@ -90,13 +93,19 @@ class ChordSvgPainter extends CustomPainter {
           break;
         case 'text':
           final closeTag = content.indexOf('</text>', tagStart);
-          if (closeTag < 0) { pos = tagEnd + 1; break; }
+          if (closeTag < 0) {
+            pos = tagEnd + 1;
+            break;
+          }
           _parseText(content.substring(tagStart, closeTag + 7), transform);
           pos = closeTag + 7;
           break;
         case 'g':
           final closeG = _findClosingG(content, tagStart);
-          if (closeG < 0) { pos = tagEnd + 1; break; }
+          if (closeG < 0) {
+            pos = tagEnd + 1;
+            break;
+          }
           final attrs = _readAttrs(content, tagStart, tagEnd);
           final childTransform = _multiplyMatrix(
             transform,
@@ -181,8 +190,10 @@ class ChordSvgPainter extends CustomPainter {
         ..color = _paintColor(a['stroke']!, _opacity(a, 'stroke-opacity'))
         ..strokeWidth = _d(a['stroke-width'], 1.0);
       switch (a['stroke-linecap']) {
-        case 'round': paint.strokeCap = StrokeCap.round;
-        case 'square': paint.strokeCap = StrokeCap.square;
+        case 'round':
+          paint.strokeCap = StrokeCap.round;
+        case 'square':
+          paint.strokeCap = StrokeCap.square;
       }
       if (a['stroke-linejoin'] == 'round') {
         paint.strokeJoin = StrokeJoin.round;
@@ -209,18 +220,24 @@ class ChordSvgPainter extends CustomPainter {
       textAlign: TextAlign.left,
     );
     final builder = ui.ParagraphBuilder(style)
-      ..pushStyle(ui.TextStyle(
-        color: _paintColor(fill, _opacity(a)),
-        fontSize: fontSize,
-        fontFamily: _diagramFontFamily,
-      ))
+      ..pushStyle(
+        ui.TextStyle(
+          color: _paintColor(fill, _opacity(a)),
+          fontSize: fontSize,
+          fontFamily: _diagramFontFamily,
+        ),
+      )
       ..addText(textContent)
       ..pop();
     final paragraph = builder.build()
       ..layout(const ui.ParagraphConstraints(width: double.infinity));
 
     // Text anchor: offset by width * multiplier
-    final anchorMultiplier = anchor == 'middle' ? 0.5 : anchor == 'end' ? 1.0 : 0.0;
+    final anchorMultiplier = anchor == 'middle'
+        ? 0.5
+        : anchor == 'end'
+        ? 1.0
+        : 0.0;
     final dx = x - paragraph.maxIntrinsicWidth * anchorMultiplier;
     // SVG y = alphabetic baseline
     final dy = y - paragraph.alphabeticBaseline;
@@ -321,10 +338,22 @@ class ChordSvgPainter extends CustomPainter {
   // --- Affine matrix helpers ---
 
   static const _identityMatrix = <double>[
-    1, 0, 0, 0,
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
   ];
 
   static Float64List _parseTransformAttr(String s) {
@@ -351,10 +380,22 @@ class ChordSvgPainter extends CustomPainter {
 
   static Float64List _translateMatrix(double tx, double ty) {
     return Float64List.fromList([
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      tx, ty, 0, 1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      tx,
+      ty,
+      0,
+      1,
     ]);
   }
 
@@ -362,10 +403,22 @@ class ChordSvgPainter extends CustomPainter {
     final c = math.cos(radians);
     final s = math.sin(radians);
     return Float64List.fromList([
-      c, s, 0, 0,
-      -s, c, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
+      c,
+      s,
+      0,
+      0,
+      -s,
+      c,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
     ]);
   }
 
@@ -388,8 +441,13 @@ class ChordSvgPainter extends CustomPainter {
   }
 
   static bool _isIdentity(Float64List m) {
-    return m[0] == 1 && m[1] == 0 && m[4] == 0 && m[5] == 1 &&
-           m[12] == 0 && m[13] == 0 && m[15] == 1;
+    return m[0] == 1 &&
+        m[1] == 0 &&
+        m[4] == 0 &&
+        m[5] == 1 &&
+        m[12] == 0 &&
+        m[13] == 0 &&
+        m[15] == 1;
   }
 
   // --- Shared helpers ---
@@ -404,7 +462,11 @@ class ChordSvgPainter extends CustomPainter {
     return content.substring(start, end);
   }
 
-  static Map<String, String> _readAttrs(String content, int tagStart, int tagEnd) {
+  static Map<String, String> _readAttrs(
+    String content,
+    int tagStart,
+    int tagEnd,
+  ) {
     return _readAttrsFromTag(content.substring(tagStart, tagEnd + 1));
   }
 
@@ -425,7 +487,8 @@ class ChordSvgPainter extends CustomPainter {
       if (nextClose < 0) return -1;
       if (nextOpen >= 0 && nextOpen < nextClose) {
         final afterG = nextOpen + 2;
-        if (afterG < content.length && (content[afterG] == ' ' || content[afterG] == '>')) {
+        if (afterG < content.length &&
+            (content[afterG] == ' ' || content[afterG] == '>')) {
           depth++;
         }
         pos = nextOpen + 1;
@@ -445,10 +508,12 @@ class ChordSvgPainter extends CustomPainter {
 
   static double _parseFontSize(String s) {
     if (s.endsWith('rem')) {
-      return (double.tryParse(s.substring(0, s.length - 3)) ?? 1) * _rootFontSize;
+      return (double.tryParse(s.substring(0, s.length - 3)) ?? 1) *
+          _rootFontSize;
     }
     if (s.endsWith('em')) {
-      return (double.tryParse(s.substring(0, s.length - 2)) ?? 1) * _rootFontSize;
+      return (double.tryParse(s.substring(0, s.length - 2)) ?? 1) *
+          _rootFontSize;
     }
     if (s.endsWith('pt')) {
       return (double.tryParse(s.substring(0, s.length - 2)) ?? 1) * _ptToPixel;
@@ -487,7 +552,10 @@ class ChordSvgPainter extends CustomPainter {
     return color.withValues(alpha: color.a * opacity);
   }
 
-  static double _opacity(Map<String, String> attrs, [String key = 'fill-opacity']) {
+  static double _opacity(
+    Map<String, String> attrs, [
+    String key = 'fill-opacity',
+  ]) {
     final opacity = _d(attrs['opacity'], 1.0);
     final specific = _d(attrs[key], 1.0);
     return (opacity * specific).clamp(0.0, 1.0);

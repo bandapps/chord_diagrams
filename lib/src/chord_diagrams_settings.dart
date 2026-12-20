@@ -102,7 +102,8 @@ class ChordDiagramsSettings {
 
   /// Sets the color of the string that is playing, see
   /// `ChordDiagram.showPlayButton`. Default: `'#FF8800'`.
-  static void setStringHighlightColor(String hex) => _color('highlightColor', hex);
+  static void setStringHighlightColor(String hex) =>
+      _color('highlightColor', hex);
 
   /// Sets the circle color of the play button, see
   /// `ChordDiagram.showPlayButton`. Default: the dot color.
@@ -149,7 +150,11 @@ class ChordDiagramsSettings {
 
   static void _checkColor(String value) {
     if (!_hexColor.hasMatch(value)) {
-      throw ArgumentError.value(value, 'value', 'Must be a CSS hex color (e.g. "#FF0000")');
+      throw ArgumentError.value(
+        value,
+        'value',
+        'Must be a CSS hex color (e.g. "#FF0000")',
+      );
     }
   }
 

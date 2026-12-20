@@ -91,16 +91,13 @@ class ChordAudioPlayer {
   static AudioPlayer _createPlayer() {
     final player = AudioPlayer();
     player.onPositionChanged.listen(_onPosition);
-    player.onPlayerComplete.listen(
-      (_) {
-        if (_strings.isEmpty) return;
-        _watchdog?.cancel();
-        _strings = const [];
-        _owner = null;
-        _playback.value = null;
-      },
-      onError: _onError,
-    );
+    player.onPlayerComplete.listen((_) {
+      if (_strings.isEmpty) return;
+      _watchdog?.cancel();
+      _strings = const [];
+      _owner = null;
+      _playback.value = null;
+    }, onError: _onError);
     return player;
   }
 

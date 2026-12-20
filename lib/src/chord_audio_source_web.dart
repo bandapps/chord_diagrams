@@ -45,8 +45,12 @@ Future<_Blob?> _render(
   GuitarSound guitarSound,
 ) async {
   try {
-    return await _AudioWorker.instance
-        .render(chord, position, instrument, guitarSound);
+    return await _AudioWorker.instance.render(
+      chord,
+      position,
+      instrument,
+      guitarSound,
+    );
   } on _WorkerUnavailable {
     // E.g. forbidden by the site's content security policy. A short freeze is
     // better than no sound.
@@ -66,8 +70,9 @@ class _WorkerUnavailable implements Exception {}
 /// Started by the first chord and kept for the following ones.
 class _AudioWorker {
   _AudioWorker() {
-    final url = Uri.base
-        .resolve('assets/packages/chord_diagrams/assets/chord_audio_worker.js');
+    final url = Uri.base.resolve(
+      'assets/packages/chord_diagrams/assets/chord_audio_worker.js',
+    );
     try {
       _worker = _Worker('$url')
         ..onmessage = _onMessage.toJS
@@ -94,14 +99,16 @@ class _AudioWorker {
     if (worker == null) throw _WorkerUnavailable();
     final id = _nextId++;
     final completer = _pending[id] = Completer();
-    worker.postMessage(_Request(
-      id: id,
-      chord: chord,
-      position: position,
-      instrument: instrument.index,
-      sound: guitarSound.index,
-      interval: ChordDiagrams.stringInterval.inMilliseconds,
-    ));
+    worker.postMessage(
+      _Request(
+        id: id,
+        chord: chord,
+        position: position,
+        instrument: instrument.index,
+        sound: guitarSound.index,
+        interval: ChordDiagrams.stringInterval.inMilliseconds,
+      ),
+    );
     return completer.future;
   }
 

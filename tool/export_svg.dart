@@ -12,9 +12,10 @@ void main() {
   final getSvg = lib.lookupFunction<GetDiagramSvgV2C, GetDiagramSvgV2Dart>(
     'chord_diagrams_get_diagram_svg_v2',
   );
-  final getCount = lib.lookupFunction<GetPositionCountV2C, GetPositionCountV2Dart>(
-    'chord_diagrams_get_position_count_v2',
-  );
+  final getCount = lib
+      .lookupFunction<GetPositionCountV2C, GetPositionCountV2Dart>(
+        'chord_diagrams_get_position_count_v2',
+      );
 
   final dir = Directory('/Users/peter/Desktop/fret_test');
   if (!dir.existsSync()) dir.createSync();

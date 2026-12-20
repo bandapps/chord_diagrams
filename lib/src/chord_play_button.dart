@@ -89,7 +89,8 @@ class _PlayableChordDiagramState extends State<PlayableChordDiagram> {
     );
     return ChordSvgPainterCache.get(
       svg,
-      cacheKey: 'hl:$stringIndex:${widget.horizontal}:'
+      cacheKey:
+          'hl:$stringIndex:${widget.horizontal}:'
           '${widget.instrument.index}:${widget.chord.trim()}:'
           '${widget.position}:${ChordDiagramsSettings.generation}',
     );
@@ -104,8 +105,7 @@ class _PlayableChordDiagramState extends State<PlayableChordDiagram> {
         final placement = _ButtonPlacement.of(horizontal: widget.horizontal);
         return CustomPaint(
           painter: widget.painter,
-          foregroundPainter:
-              playing ? _highlight(playback!.stringIndex) : null,
+          foregroundPainter: playing ? _highlight(playback!.stringIndex) : null,
           child: CustomSingleChildLayout(
             delegate: _CornerLayout(
               widget.painter.viewBoxSize,

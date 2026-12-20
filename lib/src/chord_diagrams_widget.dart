@@ -80,12 +80,14 @@ class ChordDiagram extends StatelessWidget {
       }
     } on StateError {
       assert(() {
-        FlutterError.reportError(FlutterErrorDetails(
-          exception: StateError(
-            'ChordDiagram: call ChordDiagrams.ensureInitialized() before using this widget.',
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: StateError(
+              'ChordDiagram: call ChordDiagrams.ensureInitialized() before using this widget.',
+            ),
+            library: 'chord_diagrams',
           ),
-          library: 'chord_diagrams',
-        ));
+        );
         return true;
       }());
       return const SizedBox.shrink();
@@ -93,7 +95,8 @@ class ChordDiagram extends StatelessWidget {
     if (svg.isEmpty) return const SizedBox.shrink();
     // "h:" prefix keeps horizontal painters apart from the vertical ones
     // cached under the same chord and position.
-    final cacheKey = '${horizontal ? 'h:' : ''}'
+    final cacheKey =
+        '${horizontal ? 'h:' : ''}'
         '${instrument.index}:${chord.trim()}:$position:${ChordDiagramsSettings.generation}';
     final painter = ChordSvgPainterCache.get(svg, cacheKey: cacheKey);
     final ar = painter.aspectRatio;

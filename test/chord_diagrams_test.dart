@@ -49,10 +49,14 @@ void main() {
     });
 
     test('negative position returns empty', () {
-      expect(ChordDiagrams.guitar('G', position: -1, horizontal: true),
-          isEmpty);
-      expect(ChordDiagrams.ukulele('C', position: -1, horizontal: true),
-          isEmpty);
+      expect(
+        ChordDiagrams.guitar('G', position: -1, horizontal: true),
+        isEmpty,
+      );
+      expect(
+        ChordDiagrams.ukulele('C', position: -1, horizontal: true),
+        isEmpty,
+      );
     });
   });
 
@@ -63,8 +67,14 @@ void main() {
     });
 
     test('empty chord with ukulele returns 0', () {
-      expect(ChordDiagrams.getPositionCount('', instrument: Instrument.ukulele), 0);
-      expect(ChordDiagrams.getPositionCount('   ', instrument: Instrument.ukulele), 0);
+      expect(
+        ChordDiagrams.getPositionCount('', instrument: Instrument.ukulele),
+        0,
+      );
+      expect(
+        ChordDiagrams.getPositionCount('   ', instrument: Instrument.ukulele),
+        0,
+      );
     });
   });
 
@@ -81,10 +91,7 @@ void main() {
 
   group('nativeLibrary access before init', () {
     test('throws StateError if not initialized', () {
-      expect(
-        () => ChordDiagrams.nativeLibrary,
-        throwsA(isA<StateError>()),
-      );
+      expect(() => ChordDiagrams.nativeLibrary, throwsA(isA<StateError>()));
     });
   });
 
@@ -102,26 +109,26 @@ void main() {
   group('FFI rendering', skip: _skipIfNoDylib(), () {
     setUpAll(() {
       final lib = DynamicLibrary.open('build/libchord_diagrams.dylib');
-      _getSvg = lib.lookupFunction<
-          Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32),
-          Pointer<Utf8> Function(Pointer<Utf8>, int, int)>(
-        'chord_diagrams_get_diagram_svg_v2',
-      );
-      _getCount = lib.lookupFunction<
-          Int32 Function(Pointer<Utf8>, Int32),
-          int Function(Pointer<Utf8>, int)>(
-        'chord_diagrams_get_position_count_v2',
-      );
-      _getNotes = lib.lookupFunction<
-          Pointer<Utf8> Function(Int32),
-          Pointer<Utf8> Function(int)>(
-        'chord_diagrams_get_notes_v2',
-      );
-      _getSuffixes = lib.lookupFunction<
-          Pointer<Utf8> Function(Pointer<Utf8>, Int32),
-          Pointer<Utf8> Function(Pointer<Utf8>, int)>(
-        'chord_diagrams_get_suffixes_v2',
-      );
+      _getSvg = lib
+          .lookupFunction<
+            Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32),
+            Pointer<Utf8> Function(Pointer<Utf8>, int, int)
+          >('chord_diagrams_get_diagram_svg_v2');
+      _getCount = lib
+          .lookupFunction<
+            Int32 Function(Pointer<Utf8>, Int32),
+            int Function(Pointer<Utf8>, int)
+          >('chord_diagrams_get_position_count_v2');
+      _getNotes = lib
+          .lookupFunction<
+            Pointer<Utf8> Function(Int32),
+            Pointer<Utf8> Function(int)
+          >('chord_diagrams_get_notes_v2');
+      _getSuffixes = lib
+          .lookupFunction<
+            Pointer<Utf8> Function(Pointer<Utf8>, Int32),
+            Pointer<Utf8> Function(Pointer<Utf8>, int)
+          >('chord_diagrams_get_suffixes_v2');
     });
 
     test('G guitar produces valid SVG', () {
@@ -211,7 +218,8 @@ Pointer<Utf8> Function(Pointer<Utf8>, int)? _getSuffixes;
 String? _skipIfNoDylib() {
   if (!Platform.isMacOS) return 'FFI tests only run on macOS with local build';
   final dylib = File('build/libchord_diagrams.dylib');
-  if (!dylib.existsSync()) return 'build/libchord_diagrams.dylib not found — run: cmake -S src -B build && cmake --build build';
+  if (!dylib.existsSync())
+    return 'build/libchord_diagrams.dylib not found — run: cmake -S src -B build && cmake --build build';
   return null;
 }
 

@@ -33,13 +33,19 @@ Future<Source?> chordAudioSource(
   // The system may clear temporary files while the app is running.
   var directory = _directory;
   if (directory == null || !directory.existsSync()) {
-    directory = _directory =
-        Directory.systemTemp.createTempSync('chord_diagrams_');
+    directory = _directory = Directory.systemTemp.createTempSync(
+      'chord_diagrams_',
+    );
     _files.clear();
   }
   final path = '${directory.path}/${_nextFile++}.wav';
-  final written =
-      await _renderFile(path, chord, position, instrument, guitarSound);
+  final written = await _renderFile(
+    path,
+    chord,
+    position,
+    instrument,
+    guitarSound,
+  );
   if (!written) return null;
   _files[key] = File(path);
   return DeviceFileSource(path, mimeType: 'audio/wav');
@@ -52,16 +58,15 @@ Future<bool> _renderFile(
   int position,
   Instrument instrument,
   GuitarSound guitarSound,
-) =>
-    Isolate.run(() async {
-      await ChordDiagrams.loadLibrary();
-      final wav = ChordDiagrams.getAudio(
-        chord,
-        position: position,
-        instrument: instrument,
-        guitarSound: guitarSound,
-      );
-      if (wav.isEmpty) return false;
-      File(path).writeAsBytesSync(wav);
-      return true;
-    }, debugName: 'chord_diagrams audio');
+) => Isolate.run(() async {
+  await ChordDiagrams.loadLibrary();
+  final wav = ChordDiagrams.getAudio(
+    chord,
+    position: position,
+    instrument: instrument,
+    guitarSound: guitarSound,
+  );
+  if (wav.isEmpty) return false;
+  File(path).writeAsBytesSync(wav);
+  return true;
+}, debugName: 'chord_diagrams audio');

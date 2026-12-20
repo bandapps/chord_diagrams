@@ -5,7 +5,13 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart' show AudioEventType, AudioPlayer, BytesSource, DeviceFileSource, PlayerState;
+import 'package:audioplayers/audioplayers.dart'
+    show
+        AudioEventType,
+        AudioPlayer,
+        BytesSource,
+        DeviceFileSource,
+        PlayerState;
 import 'package:chord_diagrams/chord_diagrams.dart';
 // ignore: implementation_imports
 import 'package:chord_diagrams/src/chord_audio_player.dart';
@@ -44,9 +50,21 @@ void main() {
 
     testWidgets('common chords all have positions', (tester) async {
       const chords = [
-        'C', 'D', 'E', 'F', 'G', 'A', 'B',
-        'Am', 'Dm', 'Em',
-        'C7', 'G7', 'D7', 'A7', 'E7',
+        'C',
+        'D',
+        'E',
+        'F',
+        'G',
+        'A',
+        'B',
+        'Am',
+        'Dm',
+        'Em',
+        'C7',
+        'G7',
+        'D7',
+        'A7',
+        'E7',
       ];
       for (final chord in chords) {
         expect(ChordDiagrams.getPositionCount(chord), greaterThan(0),
@@ -275,11 +293,15 @@ void main() {
 
   group('ukulele: known chords', () {
     testWidgets('C major has positions', (tester) async {
-      expect(ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele), greaterThan(0));
+      expect(
+          ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele),
+          greaterThan(0));
     });
 
     testWidgets('Am has positions', (tester) async {
-      expect(ChordDiagrams.getPositionCount('Am', instrument: Instrument.ukulele), greaterThan(0));
+      expect(
+          ChordDiagrams.getPositionCount('Am', instrument: Instrument.ukulele),
+          greaterThan(0));
     });
 
     testWidgets('common ukulele chords all have positions', (tester) async {
@@ -318,7 +340,8 @@ void main() {
     });
 
     testWidgets('different positions produce different SVGs', (tester) async {
-      final count = ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele);
+      final count =
+          ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele);
       if (count >= 2) {
         final svg0 = ChordDiagrams.ukulele('C', position: 0);
         final svg1 = ChordDiagrams.ukulele('C', position: 1);
@@ -329,7 +352,9 @@ void main() {
 
   group('ukulele: enharmonic', () {
     testWidgets('Gb resolves on ukulele', (tester) async {
-      expect(ChordDiagrams.getPositionCount('Gb', instrument: Instrument.ukulele), greaterThan(0));
+      expect(
+          ChordDiagrams.getPositionCount('Gb', instrument: Instrument.ukulele),
+          greaterThan(0));
       expect(
         ChordDiagrams.getPositionCount('Gb', instrument: Instrument.ukulele),
         ChordDiagrams.getPositionCount('F#', instrument: Instrument.ukulele),
@@ -338,13 +363,15 @@ void main() {
   });
 
   group('ukulele: catalog query', () {
-    testWidgets('getNotes returns 12 chromatic notes for ukulele', (tester) async {
+    testWidgets('getNotes returns 12 chromatic notes for ukulele',
+        (tester) async {
       final notes = ChordDiagrams.getNotes(instrument: Instrument.ukulele);
       expect(notes, hasLength(12));
     });
 
     testWidgets('getSuffixes returns non-empty for C ukulele', (tester) async {
-      final suffixes = ChordDiagrams.getSuffixes('C', instrument: Instrument.ukulele);
+      final suffixes =
+          ChordDiagrams.getSuffixes('C', instrument: Instrument.ukulele);
       expect(suffixes, isNotEmpty);
       expect(suffixes, contains(''));
       expect(suffixes, contains('m'));
@@ -354,11 +381,15 @@ void main() {
   group('ukulele: input validation (native)', () {
     testWidgets('invalid chord returns empty on ukulele', (tester) async {
       expect(ChordDiagrams.ukulele('Xyz'), isEmpty);
-      expect(ChordDiagrams.getPositionCount('Xyz', instrument: Instrument.ukulele), 0);
+      expect(
+          ChordDiagrams.getPositionCount('Xyz', instrument: Instrument.ukulele),
+          0);
     });
 
-    testWidgets('out of range position returns empty on ukulele', (tester) async {
-      final count = ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele);
+    testWidgets('out of range position returns empty on ukulele',
+        (tester) async {
+      final count =
+          ChordDiagrams.getPositionCount('C', instrument: Instrument.ukulele);
       expect(ChordDiagrams.ukulele('C', position: count), isEmpty);
     });
   });
@@ -441,14 +472,18 @@ void main() {
       expect(svg, contains('x="-10.5" y="1.5">E4</text>'));
       expect(svg, contains('x="-10.5" y="51.5">E2</text>'));
       // Nut is a vertical line on the left.
-      expect(svg, contains('stroke-width="2" stroke-linecap="round" '
-          'stroke-linejoin="round" d="M 0 0 V 50"'));
+      expect(
+          svg,
+          contains('stroke-width="2" stroke-linecap="round" '
+              'stroke-linejoin="round" d="M 0 0 V 50"'));
     });
 
     testWidgets('G pos 1: capo column and fret label below', (tester) async {
       final svg = ChordDiagrams.guitar('G', position: 1, horizontal: true);
-      expect(svg, contains(
-          'x="2.35" y="0" width="8.25" fill-opacity="0.2" height="50"'));
+      expect(
+          svg,
+          contains(
+              'x="2.35" y="0" width="8.25" fill-opacity="0.2" height="50"'));
       expect(svg, contains('text-anchor="middle" x="6" y="58.5">3fr</text>'));
       expect(svg, isNot(contains('d="M 0 0 V 50"/>')));
     });
@@ -485,7 +520,8 @@ void main() {
     testWidgets('invalid input returns empty', (tester) async {
       expect(ChordDiagrams.guitar('Xyz', horizontal: true), isEmpty);
       final count = ChordDiagrams.getPositionCount('G');
-      expect(ChordDiagrams.guitar('G', position: count, horizontal: true), isEmpty);
+      expect(ChordDiagrams.guitar('G', position: count, horizontal: true),
+          isEmpty);
     });
   });
 
@@ -495,11 +531,13 @@ void main() {
   group('horizontal: cache separation', () {
     testWidgets('native cache keeps both layouts apart', (tester) async {
       final vertical = ChordDiagrams.guitar('Em7', position: 2);
-      final horizontal = ChordDiagrams.guitar('Em7', position: 2, horizontal: true);
+      final horizontal =
+          ChordDiagrams.guitar('Em7', position: 2, horizontal: true);
       expect(vertical, contains('viewBox="0 0 80 78"'));
       expect(horizontal, contains('viewBox="0 0 70 76"'));
       expect(ChordDiagrams.guitar('Em7', position: 2), vertical);
-      expect(ChordDiagrams.guitar('Em7', position: 2, horizontal: true), horizontal);
+      expect(ChordDiagrams.guitar('Em7', position: 2, horizontal: true),
+          horizontal);
     });
 
     testWidgets('vertical and horizontal ChordDiagram side by side',
@@ -568,7 +606,8 @@ void main() {
   // Without this, diagrams rendered before reset() would keep their old colors
   // and hidden titles from the native cache.
   group('settings reset', () {
-    testWidgets('applies to diagrams that were already rendered', (tester) async {
+    testWidgets('applies to diagrams that were already rendered',
+        (tester) async {
       final vertical = ChordDiagrams.guitar('G');
       final horizontal = ChordDiagrams.guitar('G', horizontal: true);
 
@@ -692,7 +731,9 @@ void main() {
           final wav = ChordDiagrams.getAudio(chord, instrument: instrument);
           final data = ByteData.sublistView(wav, 44);
           final energy = <double>[];
-          for (var i = 0; i + window * 2 <= data.lengthInBytes; i += window * 2) {
+          for (var i = 0;
+              i + window * 2 <= data.lengthInBytes;
+              i += window * 2) {
             var sum = 0.0;
             for (var j = i; j < i + window * 2; j += 2) {
               final value = data.getInt16(j, Endian.little);
@@ -808,7 +849,10 @@ void main() {
 
     // Without this, the electric sounds would be cut off while still loud.
     testWidgets('electric sounds ring out and end silently', (tester) async {
-      for (final sound in [GuitarSound.electricClean, GuitarSound.electricCrunch]) {
+      for (final sound in [
+        GuitarSound.electricClean,
+        GuitarSound.electricCrunch
+      ]) {
         for (final chord in ['E', 'Am', 'D']) {
           final wav = ChordDiagrams.getAudio(chord, guitarSound: sound);
           final seconds = (wav.length - 44) / 2 / 44100;
@@ -818,7 +862,8 @@ void main() {
           final loud = level(wav, lastString + 0.1, lastString + 0.4);
           final reason = '$sound $chord';
           expect(level(wav, lastString + 1.4, lastString + 1.6),
-              greaterThan(loud - 25), reason: reason);
+              greaterThan(loud - 25),
+              reason: reason);
           expect(level(wav, seconds - 0.05, seconds), lessThan(loud - 50),
               reason: reason);
         }
@@ -852,7 +897,8 @@ void main() {
 
     // Pumps until [condition] holds; the expectation after it reports failure.
     // Pumps once up front, so a tap is on screen before the first check.
-    Future<void> pumpUntil(WidgetTester tester, bool Function() condition) async {
+    Future<void> pumpUntil(
+        WidgetTester tester, bool Function() condition) async {
       await tester.pump();
       for (var i = 0; i < 400 && !condition(); i++) {
         await tester.pump(const Duration(milliseconds: 20));
@@ -1093,8 +1139,7 @@ void main() {
       expect(button('Play Abm9'), findsOneWidget);
       expect(
         File((player.source! as DeviceFileSource).path).readAsBytesSync(),
-        ChordDiagrams.getAudio('Ebm9',
-            guitarSound: GuitarSound.electricCrunch),
+        ChordDiagrams.getAudio('Ebm9', guitarSound: GuitarSound.electricCrunch),
       );
       await tester.tap(button('Stop Ebm9'));
       await pumpUntil(tester, () => !isPlaying());
@@ -1123,7 +1168,8 @@ void main() {
 
     // Without this, a chord stopped while its audio is still loading would
     // start anyway and be audible until the queued stop runs.
-    testWidgets('stopping while loading never starts the sound', (tester) async {
+    testWidgets('stopping while loading never starts the sound',
+        (tester) async {
       final player = ChordAudioPlayer.player;
       await player.setVolume(0);
       await tester.pumpWidget(Center(child: diagram('F')));
@@ -1155,7 +1201,8 @@ void main() {
 
     // Without this, turning a diagram while it plays could stop the sound or
     // leave the highlight in the old layout, beside the strings.
-    testWidgets('highlight follows when the layout is switched', (tester) async {
+    testWidgets('highlight follows when the layout is switched',
+        (tester) async {
       await ChordAudioPlayer.player.setVolume(0);
       Widget turned(bool horizontal) => Center(
             child: ChordDiagram(
@@ -1186,7 +1233,8 @@ void main() {
           stringIndex: string,
         ));
         // shouldRepaint compares the drawing.
-        expect(expected.shouldRepaint(paint.foregroundPainter! as ChordSvgPainter),
+        expect(
+            expected.shouldRepaint(paint.foregroundPainter! as ChordSvgPainter),
             isFalse);
 
         // The highlight keeps moving after the switch.
@@ -1307,7 +1355,8 @@ void main() {
 
     // Without this, a layout change in the diagram renderers would leave the
     // highlight next to the string instead of on it.
-    testWidgets('highlight sits on the string of every voicing', (tester) async {
+    testWidgets('highlight sits on the string of every voicing',
+        (tester) async {
       final origin = RegExp(r'<g transform="translate\((\S+), (\S+)\)">');
       final viewBox = RegExp(r'viewBox="[^"]+"');
       final circle = RegExp(r'cx="(\S+)" cy="(\S+)" r="(\d)"');
@@ -1336,10 +1385,10 @@ void main() {
                         instrument: instrument,
                         horizontal: horizontal,
                         stringIndex: string);
-                    expect(viewBox.stringMatch(overlay),
-                        viewBox.stringMatch(svg));
-                    expect(origin.stringMatch(overlay),
-                        origin.stringMatch(svg));
+                    expect(
+                        viewBox.stringMatch(overlay), viewBox.stringMatch(svg));
+                    expect(
+                        origin.stringMatch(overlay), origin.stringMatch(svg));
                     lit.add(circle.stringMatch(overlay));
                   }
                   expect(lit, dots, reason: '$instrument $chord $position');
@@ -1440,15 +1489,20 @@ void main() {
     testWidgets('button never covers the diagram', (tester) async {
       // The first voicing with a dot on the last fret of the outer string that
       // is closest to the button.
-      (String, int)? cornerVoicing(Instrument instrument, bool horizontal, String dot) {
+      (String, int)? cornerVoicing(
+          Instrument instrument, bool horizontal, String dot) {
         for (final note in ChordDiagrams.getNotes()) {
-          for (final suffix in ChordDiagrams.getSuffixes(note, instrument: instrument)) {
+          for (final suffix
+              in ChordDiagrams.getSuffixes(note, instrument: instrument)) {
             final chord = '$note$suffix';
-            final count = ChordDiagrams.getPositionCount(chord, instrument: instrument);
+            final count =
+                ChordDiagrams.getPositionCount(chord, instrument: instrument);
             for (var i = 0; i < count; i++) {
               final svg = instrument == Instrument.guitar
-                  ? ChordDiagrams.guitar(chord, position: i, horizontal: horizontal)
-                  : ChordDiagrams.ukulele(chord, position: i, horizontal: horizontal);
+                  ? ChordDiagrams.guitar(chord,
+                      position: i, horizontal: horizontal)
+                  : ChordDiagrams.ukulele(chord,
+                      position: i, horizontal: horizontal);
               if (svg.contains('$dot r="4"')) return (chord, i);
             }
           }
@@ -1465,7 +1519,8 @@ void main() {
             (true, 'cx="42.0" cy="0.0"'),
             (true, 'cx="42.0" cy="$neck"'),
           ]) {
-            final (chord, position) = cornerVoicing(instrument, horizontal, dot)!;
+            final (chord, position) =
+                cornerVoicing(instrument, horizontal, dot)!;
             ChordDiagram build(bool button) => ChordDiagram(
                   chord: chord,
                   position: position,

@@ -9,16 +9,30 @@ import 'instrument.dart';
 
 const _fontAsset = 'packages/chord_diagrams/assets/fonts/NotoSans-Variable.ttf';
 
-typedef _NativeGetDiagramSvgV2C = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
-typedef _NativeGetDiagramSvgV2Dart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
-typedef _NativeGetDiagramHorizontalSvgC = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
-typedef _NativeGetDiagramHorizontalSvgDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
+typedef _NativeGetDiagramSvgV2C =
+    Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
+typedef _NativeGetDiagramSvgV2Dart =
+    Pointer<Utf8> Function(Pointer<Utf8>, int, int);
+typedef _NativeGetDiagramHorizontalSvgC =
+    Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
+typedef _NativeGetDiagramHorizontalSvgDart =
+    Pointer<Utf8> Function(Pointer<Utf8>, int, int);
 typedef _NativeGetPositionCountV2C = Int32 Function(Pointer<Utf8>, Int32);
 typedef _NativeGetPositionCountV2Dart = int Function(Pointer<Utf8>, int);
-typedef _NativeGetMidiNotesC = Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
-typedef _NativeGetMidiNotesDart = Pointer<Utf8> Function(Pointer<Utf8>, int, int);
+typedef _NativeGetMidiNotesC =
+    Pointer<Utf8> Function(Pointer<Utf8>, Int32, Int32);
+typedef _NativeGetMidiNotesDart =
+    Pointer<Utf8> Function(Pointer<Utf8>, int, int);
 typedef _NativeRenderWavC =
-    Int32 Function(Pointer<Utf8>, Int32, Int32, Int32, Int32, Pointer<Uint8>, Int32);
+    Int32 Function(
+      Pointer<Utf8>,
+      Int32,
+      Int32,
+      Int32,
+      Int32,
+      Pointer<Uint8>,
+      Int32,
+    );
 typedef _NativeRenderWavDart =
     int Function(Pointer<Utf8>, int, int, int, int, Pointer<Uint8>, int);
 typedef _NativeGetHighlightSvgC =
@@ -129,7 +143,11 @@ class ChordDiagrams {
 
     final chordPointer = trimmed.toNativeUtf8();
     try {
-      final result = _getDiagramSvgV2()(chordPointer, position, instrument.index);
+      final result = _getDiagramSvgV2()(
+        chordPointer,
+        position,
+        instrument.index,
+      );
       if (result == nullptr) return '';
       return result.toDartString();
     } finally {
@@ -152,11 +170,9 @@ class ChordDiagrams {
           .lookupFunction<
             _NativeGetDiagramHorizontalSvgC,
             _NativeGetDiagramHorizontalSvgDart
-          >('chord_diagrams_get_diagram_horizontal_svg'))(
-        chordPointer,
-        position,
-        instrument.index,
-      );
+          >(
+            'chord_diagrams_get_diagram_horizontal_svg',
+          ))(chordPointer, position, instrument.index);
       if (result == nullptr) return '';
       return result.toDartString();
     } finally {
@@ -313,16 +329,18 @@ class ChordDiagrams {
   }) {
     final chordPointer = chord.trim().toNativeUtf8();
     try {
-      final result = (_nativeGetHighlightSvg ??= nativeLibrary
-          .lookupFunction<_NativeGetHighlightSvgC, _NativeGetHighlightSvgDart>(
-            'chord_diagrams_get_highlight_svg',
-          ))(
-        chordPointer,
-        position,
-        instrument.index,
-        horizontal ? 1 : 0,
-        stringIndex,
-      );
+      final result =
+          (_nativeGetHighlightSvg ??= nativeLibrary
+              .lookupFunction<
+                _NativeGetHighlightSvgC,
+                _NativeGetHighlightSvgDart
+              >('chord_diagrams_get_highlight_svg'))(
+            chordPointer,
+            position,
+            instrument.index,
+            horizontal ? 1 : 0,
+            stringIndex,
+          );
       return result.toDartString();
     } finally {
       malloc.free(chordPointer);
@@ -369,8 +387,9 @@ class ChordDiagrams {
 
   static _NativeGetPositionCountV2Dart _getPositionCountV2() {
     return _nativeGetPositionCountV2 ??= nativeLibrary
-        .lookupFunction<_NativeGetPositionCountV2C, _NativeGetPositionCountV2Dart>(
-          'chord_diagrams_get_position_count_v2',
-        );
+        .lookupFunction<
+          _NativeGetPositionCountV2C,
+          _NativeGetPositionCountV2Dart
+        >('chord_diagrams_get_position_count_v2');
   }
 }

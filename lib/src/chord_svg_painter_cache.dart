@@ -14,10 +14,7 @@ class ChordSvgPainterCache {
   static final _cache = <String, ChordSvgPainter>{};
 
   /// Returns a cached painter or creates (and caches) a new one.
-  static ChordSvgPainter get(
-    String svg, {
-    required String cacheKey,
-  }) {
+  static ChordSvgPainter get(String svg, {required String cacheKey}) {
     final existing = _cache.remove(cacheKey);
     if (existing != null) {
       // Move to end (most recently used)

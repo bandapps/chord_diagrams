@@ -136,7 +136,8 @@ class _DemoHomeState extends State<DemoHome> {
             SegmentedButton<Instrument>(
               segments: const [
                 ButtonSegment(value: Instrument.guitar, label: Text('Guitar')),
-                ButtonSegment(value: Instrument.ukulele, label: Text('Ukulele')),
+                ButtonSegment(
+                    value: Instrument.ukulele, label: Text('Ukulele')),
               ],
               selected: {_instrument},
               onSelectionChanged: (s) => _selectInstrument(s.first),
@@ -181,7 +182,8 @@ class _DemoHomeState extends State<DemoHome> {
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
-                  underline: Container(height: 1, color: const Color(0xFF35505F)),
+                  underline:
+                      Container(height: 1, color: const Color(0xFF35505F)),
                   items: suffixes.map((s) {
                     return DropdownMenuItem(
                       value: s,
@@ -195,7 +197,8 @@ class _DemoHomeState extends State<DemoHome> {
                 ...List.generate(_positionCount, (i) {
                   return _buildChip(
                     label: '$i',
-                    selected: !_showAllPositions && !_showAllChords && _position == i,
+                    selected:
+                        !_showAllPositions && !_showAllChords && _position == i,
                     onPressed: () => setState(() {
                       _showAllPositions = false;
                       _showAllChords = false;
